@@ -4,16 +4,30 @@
 
 ![아키텍처](docs/architecture.png)
 
+## 주차별 과제
+
+코드는 주차마다 쌓이는 하나의 서비스라 폴더를 나누지 않고, 주차가 끝날 때 git 태그를 붙인다. 태그를 누르면 그 주차 제출 시점의 코드를 볼 수 있다.
+
+| 주차 | 과제 | 결과 | 코드 |
+|---|---|---|---|
+| 1주차 | 서비스 기획, AWS 아키텍처 설계 | 서비스 기획서, [구성도](docs/architecture.png) | 없음 (설계만) |
+| 2주차 | AWS 환경, 개발 환경 구성 | 환경 구성 보고서. 테스트 API, CloudFormation 스택, Colab 배포 노트북 | [`week2` 태그](https://github.com/ChangSik88/CloudArchitecture/tree/week2) ([PR #1](https://github.com/ChangSik88/CloudArchitecture/pull/1)) |
+| 3주차 | RAG 챗봇 MVP 구현, 디버깅 | 진행 중. 자사 규정 KB 문서 완료 ([PR #3](https://github.com/ChangSik88/CloudArchitecture/pull/3)) | `main` |
+
 ## 구조
 
 ```
-app/                FastAPI 테스트 API (같은 이미지를 food, fashion 서비스에 배포)
+app/                FastAPI API (같은 이미지를 food, fashion 서비스에 배포)
 Dockerfile          API 이미지
 buildspec.yml       CodeBuild 이미지 빌드 설정
 infra/stack.yaml    CloudFormation 스택 (VPC, ALB, ECS Fargate, IAM, S3, DynamoDB, CodeBuild)
 notebooks/          Colab 배포 노트북
-scripts/            AI Hub 상담 데이터에서 식품관, 패션관 사례를 뽑는 스크립트 (결과 data/는 커밋하지 않음)
-docs/               구성도
+kb/                 Knowledge Base에 넣을 자사 규정 (가상 기업 모아홈쇼핑, 직접 작성)
+  food/policy/      식품관 규정, FAQ, 법령 요지, 고객센터 안내
+  fashion/policy/   패션관 규정, FAQ, 법령 요지, 고객센터 안내
+  demo_cases/       시연 때 Colab으로 올리는 상담 사례 (처음 동기화에서 제외)
+scripts/            AI Hub 사례 추출(결과 data/는 커밋하지 않음), KB 뷰어 생성
+docs/               구성도, kb.html (KB 문서 뷰어, scripts/build_kb_viewer.py로 생성)
 ```
 
 ## 배포 (Colab)
