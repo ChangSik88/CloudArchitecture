@@ -2,129 +2,479 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f7a47">
 <title>모아홈쇼핑 고객센터 챗봇</title>
 <style>
+  :root {
+    --food: #1f7a47; --food-soft: #e7f4ec; --food-ink: #145232;
+    --fashion: #26386f; --fashion-soft: #e8ecf7; --fashion-ink: #1a2750;
+    --accent: var(--food); --accent-soft: var(--food-soft); --accent-ink: var(--food-ink);
+    --bg: #eef0f3; --surface: #fff; --line: #e2e5ea; --text: #1d2330; --muted: #677083;
+    --warn-bg: #fff7df; --warn-line: #e6c35c; --warn-ink: #6b4e00;
+    --err-bg: #fdecec; --err-line: #e3a1a1; --err-ink: #8a1f1f;
+    --radius: 18px;
+  }
+  body[data-svc="fashion"] { --accent: var(--fashion); --accent-soft: var(--fashion-soft); --accent-ink: var(--fashion-ink); }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #f4f5f7; color: #222; }
-  header { background: #222; color: #fff; padding: 14px 20px; }
-  header h1 { margin: 0; font-size: 18px; }
-  header p { margin: 4px 0 0; font-size: 13px; color: #bbb; }
-  .tabs { display: flex; max-width: 820px; margin: 16px auto 0; gap: 8px; padding: 0 12px; }
-  .tab { flex: 1; padding: 10px; border: 1px solid #ccc; background: #fff; cursor: pointer; font-size: 15px; border-radius: 8px 8px 0 0; }
-  .tab.on.food { background: #e8f5e9; border-color: #2e7d32; font-weight: bold; }
-  .tab.on.fashion { background: #e8eaf6; border-color: #3949ab; font-weight: bold; }
-  main { max-width: 820px; margin: 0 auto; padding: 0 12px 24px; }
-  #log { background: #fff; border: 1px solid #ccc; height: 60vh; overflow-y: auto; padding: 14px; }
-  .msg { margin: 10px 0; display: flex; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+    font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid #4c8dff; outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 760px; margin: 0 auto; background: var(--surface); }
+  @media (min-width: 820px) {
+    .app { height: calc(100dvh - 48px); margin: 24px auto; border-radius: 20px; overflow: hidden; box-shadow: 0 12px 40px rgba(20, 30, 50, .14), 0 2px 6px rgba(20, 30, 50, .06); }
+  }
+
+  /* 헤더 */
+  header { background: var(--accent); color: #fff; padding: 14px 16px 12px; transition: background-color .25s; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fff; color: var(--accent); display: grid; place-items: center; font-weight: 800; font-size: 14px; letter-spacing: -.5px; }
+  .brand-text { flex: 1; min-width: 0; }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.2px; }
+  .status { margin: 2px 0 0; font-size: 12.5px; opacity: .9; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #7dffb0; box-shadow: 0 0 0 3px rgba(125, 255, 176, .25); }
+  .call { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, .16); color: #fff; text-decoration: none; font-size: 13px; font-weight: 600; }
+  .call:hover { background: rgba(255, 255, 255, .26); }
+  .call svg { width: 16px; height: 16px; }
+
+  .seg { display: flex; margin-top: 12px; padding: 4px; gap: 4px; background: rgba(0, 0, 0, .18); border-radius: 12px; }
+  .seg [role="tab"] { flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: rgba(255, 255, 255, .85); cursor: pointer; font-size: 14px; font-weight: 600; padding: 6px 8px; line-height: 1.25; }
+  .seg [role="tab"] small { display: block; font-size: 11.5px; font-weight: 400; opacity: .85; }
+  .seg [role="tab"][aria-selected="true"] { background: #fff; color: var(--accent-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+  .seg [role="tab"]:focus-visible { outline-color: #fff; }
+
+  /* 대화 영역 */
+  .panels { flex: 1; min-height: 0; position: relative; background: #f7f8fa; }
+  .panel { position: absolute; inset: 0; overflow-y: auto; padding: 16px 14px 8px; }
+  .panel[hidden] { display: none; }
+  .day { text-align: center; margin: 2px 0 14px; }
+  .day span { font-size: 12px; color: var(--muted); background: #eceef2; padding: 3px 10px; border-radius: 999px; }
+
+  .msg { display: flex; gap: 8px; margin: 0 0 14px; animation: pop .22s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .msg.user { justify-content: flex-end; }
-  .bubble { max-width: 78%; padding: 10px 12px; border-radius: 10px; line-height: 1.5; white-space: pre-wrap; }
-  .user .bubble { background: #ffe9a8; }
-  .bot .bubble { background: #f1f1f1; }
-  .bot.none .bubble { background: #fdecea; border: 1px solid #e57373; }
-  .meta { font-size: 12px; color: #666; margin-top: 6px; }
-  .src { background: #fff; border: 1px solid #ddd; border-left: 4px solid #1f6feb; padding: 6px 8px; margin-top: 6px; font-size: 13px; white-space: normal; }
-  .src.case { border-left-color: #d4a72c; }
-  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #eee; margin-right: 6px; }
-  .src .ex { color: #555; margin-top: 4px; }
-  .rate button { border: 1px solid #ccc; background: #fff; cursor: pointer; margin-right: 4px; border-radius: 4px; }
-  .rate button.done { background: #ddd; }
-  form { display: flex; gap: 8px; margin-top: 8px; }
-  input { flex: 1; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 6px; }
-  form button { padding: 10px 18px; font-size: 15px; border: 0; background: #222; color: #fff; border-radius: 6px; cursor: pointer; }
-  form button:disabled { background: #999; }
-  .examples { margin-top: 8px; font-size: 13px; }
-  .examples span { display: inline-block; margin: 3px 4px 0 0; padding: 3px 8px; border: 1px solid #ccc; border-radius: 12px; background: #fff; cursor: pointer; }
+  .avatar { flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; margin-top: 20px; }
+  .col { min-width: 0; max-width: min(82%, 560px); display: flex; flex-direction: column; }
+  .user .col { align-items: flex-end; }
+  .who { font-size: 12px; color: var(--muted); margin: 0 0 4px 2px; }
+  .bubble { padding: 10px 13px; border-radius: var(--radius); word-break: keep-all; overflow-wrap: anywhere; }
+  .bot .bubble { background: var(--surface); border: 1px solid var(--line); border-top-left-radius: 6px; }
+  .user .bubble { background: var(--accent); color: #fff; border-top-right-radius: 6px; }
+  .txt { white-space: pre-wrap; }
+  body.demo .msg { animation: none; }
+  .time { font-size: 11px; color: #8a92a3; margin: 4px 4px 0; }
+
+  .bot.warn .bubble { background: var(--warn-bg); border-color: var(--warn-line); }
+  .bot.err .bubble { background: var(--err-bg); border-color: var(--err-line); color: var(--err-ink); }
+  .note { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; white-space: normal; }
+  .warn .note { color: var(--warn-ink); }
+  .ok-note { font-size: 12px; color: var(--muted); margin-top: 8px; white-space: normal; }
+
+  .cta { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--warn-line); color: var(--text); text-decoration: none; white-space: normal; }
+  .cta:hover { background: #fffdf5; }
+  .cta .ic { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
+  .cta .ic svg { width: 17px; height: 17px; }
+  .cta b { display: block; font-size: 14.5px; }
+  .cta span { font-size: 12px; color: var(--muted); }
+
+  .btn-retry { margin-top: 8px; border: 1px solid var(--err-line); background: #fff; color: var(--err-ink); border-radius: 999px; padding: 5px 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .btn-retry:hover { background: #fff5f5; }
+
+  /* 출처 카드 */
+  details.srcs { margin-top: 8px; white-space: normal; }
+  details.srcs summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); padding: 5px 10px; border-radius: 999px; }
+  details.srcs summary::-webkit-details-marker { display: none; }
+  details.srcs summary .chev { transition: transform .2s; }
+  details.srcs[open] summary .chev { transform: rotate(180deg); }
+  .warn details.srcs summary { color: var(--warn-ink); background: #fff; border: 1px solid var(--warn-line); }
+  .src-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+  .src { border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; background: #fbfcfd; }
+  .src-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .src-title { font-weight: 600; font-size: 13.5px; }
+  .src-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .src-text { font-size: 12.5px; color: #4a5263; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .score { font-size: 10.5px; color: #9aa1af; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; }
+  .b-policy { background: #e6eeff; color: #1d47b8; }
+  .b-faq { background: #ddf3ef; color: #0d6b62; }
+  .b-law { background: #eceef1; color: #3a4252; }
+  .b-case { background: #f2e7fd; color: #6d23b6; }
+  .src.case { border-color: #e2cdf8; background: #fcf9ff; }
+
+  /* 평가 */
+  .rate { display: flex; align-items: center; gap: 6px; margin: 6px 2px 0; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .rate button { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; cursor: pointer; font-size: 12px; color: var(--muted); }
+  .rate button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+  .rate button:disabled { cursor: default; opacity: .55; }
+  .rate button[aria-pressed="true"] { opacity: 1; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+
+  /* 타이핑 */
+  .typing .bubble { display: inline-flex; gap: 4px; align-items: center; padding: 13px 14px; }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: #a3aab8; animation: blink 1.2s infinite ease-in-out; }
+  .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+  /* 입력부 */
+  .composer { border-top: 1px solid var(--line); background: var(--surface); padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--accent); color: var(--accent-ink); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .chip:hover:not(:disabled) { background: var(--accent-soft); }
+  .chip:disabled { opacity: .5; cursor: default; }
+  form { display: flex; align-items: flex-end; gap: 8px; }
+  .field { flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid #cfd4dc; border-radius: 16px; padding: 8px 12px 4px; background: #fff; }
+  .field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { border: 0; outline: 0; resize: none; background: transparent; font-size: 15px; line-height: 1.45; max-height: 120px; padding: 0; }
+  .count { align-self: flex-end; font-size: 11px; color: #9aa1af; font-variant-numeric: tabular-nums; }
+  .count.near { color: #b42318; font-weight: 600; }
+  .send { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--accent); color: #fff; cursor: pointer; display: grid; place-items: center; }
+  .send:disabled { background: #c3c8d1; cursor: default; }
+  .send svg { width: 20px; height: 20px; }
+  .foot { margin: 6px 2px 0; font-size: 11px; color: #8a92a3; text-align: center; }
+
+  .mock { position: fixed; right: 4px; bottom: 4px; z-index: 10; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: #b42318; padding: 4px 6px; border-radius: 4px; opacity: .85; pointer-events: none; }
+
+  @media (max-width: 400px) {
+    header { padding: 12px 12px 10px; }
+    .call .label, .foot .keys { display: none; }
+    .call { padding: 9px; }
+    .panel { padding: 14px 10px 6px; }
+    .col { max-width: 86%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    .typing i { opacity: .7; }
+  }
 </style>
 </head>
-<body>
-<header>
-  <h1>모아홈쇼핑 고객센터 챗봇 (가상 기업)</h1>
-  <p>식품관과 패션관은 서로 다른 서버와 규정 문서로 답합니다. 배송, 교환, 반품, AS 문의만 받습니다.</p>
-</header>
-<div class="tabs">
-  <button class="tab food on" data-svc="food">식품관 (냉장·냉동 식품)</button>
-  <button class="tab fashion" data-svc="fashion">패션관 (의류·신발)</button>
+<body data-svc="food">
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">모아</div>
+      <div class="brand-text">
+        <h1>모아홈쇼핑 고객센터</h1>
+        <p class="status"><span class="dot" aria-hidden="true"></span>AI 상담 24시간 · 상담원 평일 09:00~18:00</p>
+      </div>
+      <a class="call" href="tel:15000000" aria-label="고객센터 1500-0000 전화 걸기">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>
+        <span class="label">1500-0000</span>
+      </a>
+    </div>
+    <div class="seg" role="tablist" aria-label="상담 서비스 선택">
+      <button role="tab" id="tab-food" data-svc="food" aria-selected="true" aria-controls="panel-food" tabindex="0">식품관<small>냉장·냉동 식품</small></button>
+      <button role="tab" id="tab-fashion" data-svc="fashion" aria-selected="false" aria-controls="panel-fashion" tabindex="-1">패션관<small>의류·신발</small></button>
+    </div>
+  </header>
+
+  <div class="panels">
+    <section class="panel" id="panel-food" role="tabpanel" aria-labelledby="tab-food">
+      <div class="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="식품관 상담 대화"></div>
+    </section>
+    <section class="panel" id="panel-fashion" role="tabpanel" aria-labelledby="tab-fashion" hidden>
+      <div class="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="패션관 상담 대화"></div>
+    </section>
+  </div>
+
+  <div class="composer">
+    <div class="chips" id="chips" role="group" aria-label="빠른 질문"></div>
+    <form id="f" autocomplete="off">
+      <div class="field">
+        <label for="q" class="sr-only">질문 입력</label>
+        <textarea id="q" rows="1" maxlength="500" aria-describedby="count hint" enterkeyhint="send"></textarea>
+        <span class="count" id="count" aria-label="글자 수">0/500</span>
+      </div>
+      <button class="send" id="send" type="submit" aria-label="보내기" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
+      </button>
+    </form>
+    <p class="foot" id="hint"><span class="keys">Enter 전송 · Shift+Enter 줄바꿈 · </span>배송, 교환, 반품, AS 문의만 답해 드려요</p>
+  </div>
 </div>
-<main>
-  <div id="log"></div>
-  <form id="f">
-    <input id="q" maxlength="500" placeholder="질문을 입력하세요" autocomplete="off">
-    <button id="send">보내기</button>
-  </form>
-  <div class="examples" id="ex"></div>
-</main>
+
 <script>
 const NAMES = { food: "식품관", fashion: "패션관" };
+const DESC = { food: "냉장·냉동 식품", fashion: "의류·신발" };
 const EXAMPLES = {
   food: ["반품은 언제까지 신청할 수 있나요?", "갈비가 녹아서 왔어요. 교환되나요?", "세트에서 한 팩만 상했는데 그것만 환불되나요?", "내 주문 지금 어디쯤 왔어요?"],
   fashion: ["반품은 언제까지 신청할 수 있나요?", "택을 떼고 입어 봤는데 반품되나요?", "수트 세트에서 바지만 반품할 수 있나요?", "사이즈 교환 두 번째도 무료인가요?"],
 };
-const logs = { food: [], fashion: [] };
-let svc = "food";
+const PHONE = { href: "tel:15000000", label: "고객센터 1500-0000", hours: "평일 09:00~18:00" };
+const MAX = 500;
+
+const params = new URLSearchParams(location.search);
+// 목 모드: file:// 로 열었거나, 로컬 호스트에서 ?mock=1 일 때만. 배포 도메인에서는 ?mock=1 을 붙여도 켜지지 않는다.
+const MOCK = location.protocol === "file:" ||
+  (params.get("mock") === "1" && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname));
+
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const now = () => new Date().toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+const fmtScore = (n) => Number.isFinite(Number(n)) ? Number(n).toFixed(2) : "-";
 
-function render() {
-  $("log").innerHTML = logs[svc].join("") ||
-    `<div class="meta">${NAMES[svc]} 챗봇입니다. 아래 예시를 눌러 보거나 질문을 입력하세요.</div>`;
-  $("log").scrollTop = $("log").scrollHeight;
-  $("ex").innerHTML = "예시: " + EXAMPLES[svc].map((e) => `<span>${esc(e)}</span>`).join("");
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.svc === svc));
+const state = { svc: "food", busy: { food: false, fashion: false } };
+const logEl = (svc) => document.querySelector(`#panel-${svc} .log`);
+const panelEl = (svc) => $(`panel-${svc}`);
+
+const ICON_PHONE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>';
+
+/* ---------- API (계약 고정: POST /api/{svc}/chat, /api/{svc}/feedback) ---------- */
+async function postJSON(path, body) {
+  if (MOCK) return mockFetch(path, body);
+  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
+  return res.json();
 }
 
-function botHtml(r) {
-  const srcs = r.sources.map((s) => `<div class="src ${s.docType === "case" ? "case" : ""}">
-      <span class="badge">${esc(s.docTypeLabel)}</span><b>${esc(s.title)}</b>
-      <span class="meta">갱신 ${esc(s.updatedAt)} · 유사도 ${s.score}</span>
-      <div class="ex">${esc(s.text)}…</div></div>`).join("");
-  const why = r.noEvidence ? (r.reason === "low_score" ? "검색 유사도가 기준값 미만" : "검색 문서에 답이 없음") : "근거 문서 기반 답변";
-  return `<div class="msg bot ${r.noEvidence ? "none" : ""}"><div class="bubble">${esc(r.answer)}
-    <div class="meta">${why} · 최고 유사도 ${r.topScore}</div>${srcs}
-    <div class="rate meta" data-id="${r.id}" data-svc="${r.service}">답변 평가
-      <button data-r="up">좋아요</button><button data-r="down">싫어요</button></div></div></div>`;
+/* ---------- 메시지 렌더링 ---------- */
+function scrollDown(svc) { const p = panelEl(svc); p.scrollTop = p.scrollHeight; }
+
+function addMsg(svc, cls, inner, label) {
+  const el = document.createElement("div");
+  el.className = `msg ${cls}`;
+  el.innerHTML = inner;
+  if (label) el.setAttribute("aria-label", label);
+  logEl(svc).appendChild(el);
+  scrollDown(svc);
+  return el;
 }
 
-async function ask(question) {
-  const target = svc;
-  logs[target].push(`<div class="msg user"><div class="bubble">${esc(question)}</div></div>`);
-  logs[target].push(`<div class="msg bot" id="wait"><div class="bubble">답변 생성 중…</div></div>`);
-  render();
-  $("send").disabled = true;
-  let html;
-  try {
-    const res = await fetch(`/api/${target}/chat`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }),
-    });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-    html = botHtml(await res.json());
-  } catch (e) {
-    html = `<div class="msg bot none"><div class="bubble">오류가 발생했습니다: ${esc(e.message)}</div></div>`;
+function botFrame(svc, body, extra = "") {
+  return `<div class="avatar" aria-hidden="true">${esc(NAMES[svc].slice(0, 1))}</div>
+    <div class="col"><div class="who">${esc(NAMES[svc])} AI 상담</div>
+      <div class="bubble">${body}</div>${extra}<div class="time">${esc(now())}</div></div>`;
+}
+
+function addWelcome(svc) {
+  const day = document.createElement("div");
+  day.className = "day";
+  day.innerHTML = `<span>${esc(new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" }))}</span>`;
+  logEl(svc).appendChild(day);
+  addMsg(svc, "bot", botFrame(svc,
+    `<span class="txt">안녕하세요, 모아홈쇼핑 <b>${esc(NAMES[svc])}</b>(${esc(DESC[svc])}) AI 상담입니다.\n배송·교환·반품·AS 문의를 ${esc(NAMES[svc])} 규정 문서에 근거해 답해 드려요.\n근거를 찾지 못하면 상담원 연결을 안내해 드릴게요.</span>`));
+}
+
+function addUser(svc, text) {
+  addMsg(svc, "user", `<div class="col"><span class="sr-only">나:</span><div class="bubble"><span class="txt">${esc(text)}</span></div><div class="time">${esc(now())}</div></div>`);
+}
+
+function addTyping(svc) {
+  return addMsg(svc, "bot typing",
+    `<div class="avatar" aria-hidden="true">${esc(NAMES[svc].slice(0, 1))}</div>
+     <div class="col"><div class="who">${esc(NAMES[svc])} AI 상담</div>
+     <div class="bubble" role="status" aria-label="답변을 작성하고 있어요"><i></i><i></i><i></i></div></div>`);
+}
+
+function kindOf(s) {
+  const t = `${s.docType ?? ""} ${s.docTypeLabel ?? ""}`.toLowerCase();
+  if (/case|사례/.test(t)) return "case";
+  if (/law|법/.test(t)) return "law";
+  if (/faq/.test(t)) return "faq";
+  return "policy";
+}
+
+function sourcesHtml(sources, weak) {
+  if (!Array.isArray(sources) || !sources.length) return "";
+  const items = sources.map((s) => {
+    const k = kindOf(s);
+    return `<li class="src ${k === "case" ? "case" : ""}">
+      <div class="src-head"><span class="badge b-${k}">${esc(s.docTypeLabel || s.docType || "문서")}</span><span class="src-title">${esc(s.title)}</span></div>
+      <div class="src-meta">갱신 ${esc(s.updatedAt)}${s.file ? ` · ${esc(s.file)}` : ""} <span class="score">· 유사도 ${esc(fmtScore(s.score))}</span></div>
+      <div class="src-text">${esc(s.text)}…</div></li>`;
+  }).join("");
+  const title = weak ? `검색된 문서 ${sources.length}건 (근거 부족)` : `근거 문서 ${sources.length}건 보기`;
+  return `<details class="srcs"><summary>${esc(title)} <span class="chev" aria-hidden="true">▾</span></summary><ul class="src-list">${items}</ul></details>`;
+}
+
+function addBot(svc, r) {
+  const warn = !!r.noEvidence;
+  let body;
+  if (warn) {
+    const why = r.reason === "low_score" ? "관련 규정을 찾지 못했어요" : "규정 문서에 답이 없어요";
+    body = `<div class="note"><span aria-hidden="true">⚠</span>${esc(why)}</div><span class="txt">${esc(r.answer)}</span>
+      <a class="cta" href="${PHONE.href}"><span class="ic">${ICON_PHONE}</span>
+        <span><b>${esc(PHONE.label)}</b><span>상담원 연결 · ${esc(PHONE.hours)}</span></span></a>
+      <div class="ok-note">최고 유사도 <span class="score">${esc(fmtScore(r.topScore))}</span></div>
+      ${sourcesHtml(r.sources, true)}`;
+  } else {
+    const n = Array.isArray(r.sources) ? r.sources.length : 0;
+    body = `<span class="txt">${esc(r.answer)}</span><div class="ok-note">✓ 근거 문서 ${n}건 기반 답변 <span class="score">· 최고 유사도 ${esc(fmtScore(r.topScore))}</span></div>${sourcesHtml(r.sources, false)}`;
   }
-  logs[target].pop();
-  logs[target].push(html);
-  $("send").disabled = false;
-  render();
+  const rate = `<div class="rate" role="group" aria-label="답변 평가"><span>도움이 되었나요?</span>
+      <button type="button" data-r="up" aria-pressed="false"><span aria-hidden="true">👍</span>좋아요</button>
+      <button type="button" data-r="down" aria-pressed="false"><span aria-hidden="true">👎</span>아쉬워요</button>
+      <span class="rate-msg" aria-live="polite"></span></div>`;
+  const el = addMsg(svc, `bot${warn ? " warn" : ""}`, botFrame(svc, body, rate));
+  const fbSvc = NAMES[r.service] ? r.service : svc;
+  bindRating(el.querySelector(".rate"), fbSvc, r.id);
+  return el;
 }
 
-document.querySelectorAll(".tab").forEach((t) => t.onclick = () => { svc = t.dataset.svc; render(); });
-$("f").onsubmit = (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) { $("q").value = ""; ask(q); } };
-$("ex").onclick = (e) => { if (e.target.tagName === "SPAN") ask(e.target.textContent); };
-$("log").onclick = async (e) => {
-  const b = e.target.closest("button[data-r]");
-  if (!b) return;
-  const box = b.parentElement;
-  const res = await fetch(`/api/${box.dataset.svc}/feedback`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: box.dataset.id, rating: b.dataset.r }),
+function bindRating(box, svc, id) {
+  const btns = box.querySelectorAll("button");
+  const msg = box.querySelector(".rate-msg");
+  btns.forEach((b) => b.addEventListener("click", async () => {
+    btns.forEach((x) => { x.disabled = true; });
+    msg.textContent = "";
+    try {
+      await postJSON(`/api/${svc}/feedback`, { id, rating: b.dataset.r });
+      b.setAttribute("aria-pressed", "true");
+      msg.textContent = "평가 감사합니다";
+    } catch (e) {
+      btns.forEach((x) => { x.disabled = false; });
+      msg.textContent = "전송 실패, 다시 눌러 주세요";
+    }
+  }));
+}
+
+function addError(svc, question, message) {
+  const el = addMsg(svc, "bot err", botFrame(svc,
+    `<div class="note"><span aria-hidden="true">!</span>답변을 받지 못했어요</div><span class="txt">${esc(message)}</span><br><button type="button" class="btn-retry">다시 시도</button>`));
+  el.querySelector(".btn-retry").addEventListener("click", () => {
+    if (state.busy[svc]) return;
+    el.remove();
+    ask(svc, question, false);
   });
-  if (res.ok) {
-    box.querySelectorAll("button").forEach((x) => { x.disabled = true; });
-    b.classList.add("done");
-    b.textContent += " ✓";
+}
+
+/* ---------- 질문 전송 ---------- */
+async function ask(svc, question, echo = true) {
+  if (state.busy[svc]) return;
+  state.busy[svc] = true;
+  syncComposer();
+  if (echo) addUser(svc, question);
+  const typing = addTyping(svc);
+  try {
+    const r = await postJSON(`/api/${svc}/chat`, { question });
+    typing.remove();
+    addBot(svc, r);
+  } catch (e) {
+    typing.remove();
+    addError(svc, question, e.message || "네트워크 오류");
+  } finally {
+    state.busy[svc] = false;
+    syncComposer();
   }
-};
-render();
+}
+
+/* ---------- 입력부 / 탭 ---------- */
+const q = $("q");
+
+function syncComposer() {
+  const len = q.value.length;
+  $("count").textContent = `${len}/${MAX}`;
+  $("count").classList.toggle("near", len >= MAX - 50);
+  $("send").disabled = state.busy[state.svc] || !q.value.trim();
+  document.querySelectorAll(".chip").forEach((c) => { c.disabled = state.busy[state.svc]; });
+}
+
+function autoGrow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 120) + "px"; }
+
+function renderChips() {
+  $("chips").innerHTML = EXAMPLES[state.svc].map((e, i) => `<button type="button" class="chip" data-i="${i}">${esc(e)}</button>`).join("");
+}
+
+function selectTab(svc, focus) {
+  state.svc = svc;
+  document.body.dataset.svc = svc;
+  document.querySelector('meta[name="theme-color"]').content = svc === "food" ? "#1f7a47" : "#26386f";
+  document.querySelectorAll('[role="tab"]').forEach((t) => {
+    const on = t.dataset.svc === svc;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    if (on && focus) t.focus();
+  });
+  Object.keys(NAMES).forEach((s) => { panelEl(s).hidden = s !== svc; });
+  q.placeholder = `${NAMES[svc]}에 궁금한 점을 입력하세요`;
+  renderChips();
+  syncComposer();
+  scrollDown(svc);
+}
+
+document.querySelectorAll('[role="tab"]').forEach((t) => {
+  t.addEventListener("click", () => selectTab(t.dataset.svc));
+  t.addEventListener("keydown", (e) => {
+    const order = Object.keys(NAMES);
+    const i = order.indexOf(t.dataset.svc);
+    let n = null;
+    if (e.key === "ArrowRight") n = order[(i + 1) % order.length];
+    if (e.key === "ArrowLeft") n = order[(i - 1 + order.length) % order.length];
+    if (e.key === "Home") n = order[0];
+    if (e.key === "End") n = order[order.length - 1];
+    if (n) { e.preventDefault(); selectTab(n, true); }
+  });
+});
+
+$("chips").addEventListener("click", (e) => {
+  const c = e.target.closest(".chip");
+  if (c && !c.disabled) ask(state.svc, EXAMPLES[state.svc][Number(c.dataset.i)]);
+});
+
+function submit() {
+  const text = q.value.trim().slice(0, MAX);
+  if (!text || state.busy[state.svc]) return;
+  q.value = "";
+  autoGrow();
+  ask(state.svc, text);
+  q.focus();
+}
+$("f").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
+q.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submit(); }
+});
+q.addEventListener("input", () => { autoGrow(); syncComposer(); });
+
+/* ---------- 목 모드 (로컬 미리보기 전용) ---------- */
+function mockFetch(path, body) {
+  return new Promise((resolve) => setTimeout(() => {
+    const m = path.match(/^\/api\/(food|fashion)\/(chat|feedback)$/);
+    if (m[2] === "feedback") return resolve({ ok: true });
+    const svc = m[1], question = body.question;
+    const id = "mock-" + Math.random().toString(36).slice(2, 10);
+    if (/세트|어디쯤/.test(question)) {
+      return resolve({
+        service: svc, id, noEvidence: true, reason: /어디쯤/.test(question) ? "model_abstained" : "low_score", topScore: 0.41,
+        answer: "죄송합니다. 이 문의는 규정 문서에서 근거를 찾지 못해 정확히 답해 드리기 어려워요. 주문 상태나 개별 상황 확인은 상담원이 도와드릴게요.",
+        sources: [{ title: `${NAMES[svc]} 배송 안내`, docType: "faq", docTypeLabel: "FAQ", updatedAt: "2026-10-02", file: `${svc}_faq.md`, score: 0.41, text: "주문 후 배송 조회는 마이페이지 > 주문내역에서 확인할 수 있습니다" }],
+      });
+    }
+    resolve({
+      service: svc, id, noEvidence: false, reason: "answered", topScore: 0.87,
+      answer: svc === "food"
+        ? "냉장·냉동 식품은 상품을 받은 날로부터 7일 이내에 반품을 신청할 수 있어요.\n단, 신선도 문제(해동·변질)는 받은 날 사진과 함께 접수해 주셔야 교환·환불이 가능해요."
+        : "의류·신발은 상품을 받은 날로부터 7일 이내에 반품을 신청할 수 있어요.\n택을 제거했거나 착용 흔적이 있으면 반품이 제한될 수 있어요.",
+      sources: [
+        { title: `${NAMES[svc]} 교환·반품 규정 제3조`, docType: "policy", docTypeLabel: "규정", updatedAt: "2026-09-15", file: `${svc}_policy.md`, score: 0.87, text: "고객은 상품 수령일로부터 7일 이내에 청약철회(반품)를 신청할 수 있다. 다만 상품 가치가 현저히 감소한 경우에는 제한될 수 있다" },
+        { title: "전자상거래법 제17조 (청약철회 등)", docType: "law", docTypeLabel: "법령", updatedAt: "2026-03-01", file: "ecommerce_law.md", score: 0.79, text: "통신판매업자와 재화등의 구매에 관한 계약을 체결한 소비자는 7일 이내에 청약철회를 할 수 있다" },
+        { title: "반품 기한 문의 상담 사례", docType: "case", docTypeLabel: "상담 사례", updatedAt: "2026-11-20", file: `${svc}_cases.md`, score: 0.74, text: "수령 5일차 반품 문의 고객에게 기한 내 접수 가능함을 안내하고 회수 일정을 잡아 드림" },
+      ],
+    });
+  }, 700));
+}
+
+/* ---------- 시작 ---------- */
+Object.keys(NAMES).forEach(addWelcome);
+selectTab("food");
+if (MOCK) {
+  const tag = document.createElement("div");
+  tag.className = "mock"; tag.textContent = "MOCK"; tag.setAttribute("aria-hidden", "true");
+  document.body.appendChild(tag);
+  if (params.get("demo") === "1") {
+    document.body.classList.add("demo");
+    (async () => {
+      await ask("food", EXAMPLES.food[0]);
+      logEl("food").querySelector("details.srcs")?.setAttribute("open", "");
+      await ask("food", EXAMPLES.food[3]);
+    })();
+  }
+}
 </script>
 </body>
 </html>
