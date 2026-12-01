@@ -1,7 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  RAG chatbot week 2. One ALB routes /api/food and /api/fashion to separate
-  ECS Fargate services; each service has its own task role, table and logs.
+  RAG chatbot. One ALB routes /api/food and /api/fashion to separate ECS
+  Fargate services; each service has its own task role, table, logs,
+  Knowledge Base and S3 Vectors index. CloudFront serves the web page.
 
 Parameters:
   Prefix:
@@ -14,6 +15,17 @@ Parameters:
   ImageTag:
     Type: String
     Default: latest
+  EmbeddingModelId:
+    Type: String
+    Default: amazon.titan-embed-text-v2:0
+  ChatFoundationModel:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    Description: Called through the APAC cross-region inference profile (apac.<id>).
+  MinScore:
+    Type: String
+    Default: "0.4"
+    Description: Below this top retrieval score the bot answers "no evidence" without calling the model.
 
 Resources:
   # ---------------- Network ----------------
@@ -136,6 +148,25 @@ Resources:
       VpcId: !Ref Vpc
       VpcEndpointType: Interface
       ServiceName: !Sub "com.amazonaws.${AWS::Region}.logs"
+      SubnetIds: [!Ref PrivateA, !Ref PrivateC]
+      SecurityGroupIds: [!Ref EndpointSg]
+      PrivateDnsEnabled: true
+  # Converse (answer generation) and Retrieve (Knowledge Base search)
+  BedrockRuntimeEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.bedrock-runtime"
+      SubnetIds: [!Ref PrivateA, !Ref PrivateC]
+      SecurityGroupIds: [!Ref EndpointSg]
+      PrivateDnsEnabled: true
+  BedrockAgentRuntimeEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      VpcEndpointType: Interface
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.bedrock-agent-runtime"
       SubnetIds: [!Ref PrivateA, !Ref PrivateC]
       SecurityGroupIds: [!Ref EndpointSg]
       PrivateDnsEnabled: true
@@ -267,6 +298,220 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties: { LogGroupName: !Sub "/codebuild/${Prefix}-image-build", RetentionInDays: 7 }
 
+  # ---------------- Knowledge Bases (one per service) ----------------
+  # Each service has its own vector bucket, index, KB role and KB. A KB reads
+  # only its own prefix of DocsBucket, so one service's rules never show up in
+  # the other's search results.
+  FoodVectorBucket:
+    Type: AWS::S3Vectors::VectorBucket
+  FoodVectorIndex:
+    Type: AWS::S3Vectors::Index
+    Properties:
+      VectorBucketArn: !GetAtt FoodVectorBucket.VectorBucketArn
+      IndexName: food-index
+      DataType: float32
+      Dimension: 1024
+      DistanceMetric: cosine
+      # Chunk text exceeds the 2 KB filterable-metadata limit, so keep it non-filterable
+      MetadataConfiguration:
+        NonFilterableMetadataKeys: [AMAZON_BEDROCK_TEXT, AMAZON_BEDROCK_METADATA]
+  FashionVectorBucket:
+    Type: AWS::S3Vectors::VectorBucket
+  FashionVectorIndex:
+    Type: AWS::S3Vectors::Index
+    Properties:
+      VectorBucketArn: !GetAtt FashionVectorBucket.VectorBucketArn
+      IndexName: fashion-index
+      DataType: float32
+      Dimension: 1024
+      DistanceMetric: cosine
+      MetadataConfiguration:
+        NonFilterableMetadataKeys: [AMAZON_BEDROCK_TEXT, AMAZON_BEDROCK_METADATA]
+
+  FoodKbRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: bedrock.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId } }
+      Policies:
+        - PolicyName: food-kb
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbeddingModelId}"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DocsBucket.Arn
+                Condition: { StringLike: { "s3:prefix": ["food/*"] } }
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${DocsBucket.Arn}/food/*"
+              - Effect: Allow
+                Action: [s3vectors:GetIndex, s3vectors:QueryVectors, s3vectors:PutVectors, s3vectors:GetVectors, s3vectors:DeleteVectors]
+                Resource: !Ref FoodVectorIndex
+  FashionKbRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: bedrock.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { "aws:SourceAccount": !Ref AWS::AccountId } }
+      Policies:
+        - PolicyName: fashion-kb
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbeddingModelId}"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DocsBucket.Arn
+                Condition: { StringLike: { "s3:prefix": ["fashion/*"] } }
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${DocsBucket.Arn}/fashion/*"
+              - Effect: Allow
+                Action: [s3vectors:GetIndex, s3vectors:QueryVectors, s3vectors:PutVectors, s3vectors:GetVectors, s3vectors:DeleteVectors]
+                Resource: !Ref FashionVectorIndex
+
+  FoodKb:
+    Type: AWS::Bedrock::KnowledgeBase
+    Properties:
+      Name: !Sub "${Prefix}-food-kb"
+      RoleArn: !GetAtt FoodKbRole.Arn
+      KnowledgeBaseConfiguration:
+        Type: VECTOR
+        VectorKnowledgeBaseConfiguration:
+          EmbeddingModelArn: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbeddingModelId}"
+      StorageConfiguration:
+        Type: S3_VECTORS
+        S3VectorsConfiguration:
+          IndexArn: !Ref FoodVectorIndex
+          VectorBucketArn: !GetAtt FoodVectorBucket.VectorBucketArn
+  FashionKb:
+    Type: AWS::Bedrock::KnowledgeBase
+    Properties:
+      Name: !Sub "${Prefix}-fashion-kb"
+      RoleArn: !GetAtt FashionKbRole.Arn
+      KnowledgeBaseConfiguration:
+        Type: VECTOR
+        VectorKnowledgeBaseConfiguration:
+          EmbeddingModelArn: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${EmbeddingModelId}"
+      StorageConfiguration:
+        Type: S3_VECTORS
+        S3VectorsConfiguration:
+          IndexArn: !Ref FashionVectorIndex
+          VectorBucketArn: !GetAtt FashionVectorBucket.VectorBucketArn
+
+  # 300-token chunks with 20% overlap. FAQ and case files are shorter than one chunk.
+  FoodKbSource:
+    Type: AWS::Bedrock::DataSource
+    Properties:
+      Name: !Sub "${Prefix}-food-docs"
+      KnowledgeBaseId: !Ref FoodKb
+      DataDeletionPolicy: RETAIN
+      DataSourceConfiguration:
+        Type: S3
+        S3Configuration:
+          BucketArn: !GetAtt DocsBucket.Arn
+          InclusionPrefixes: ["food/"]
+      VectorIngestionConfiguration:
+        ChunkingConfiguration:
+          ChunkingStrategy: FIXED_SIZE
+          FixedSizeChunkingConfiguration: { MaxTokens: 300, OverlapPercentage: 20 }
+  FashionKbSource:
+    Type: AWS::Bedrock::DataSource
+    Properties:
+      Name: !Sub "${Prefix}-fashion-docs"
+      KnowledgeBaseId: !Ref FashionKb
+      DataDeletionPolicy: RETAIN
+      DataSourceConfiguration:
+        Type: S3
+        S3Configuration:
+          BucketArn: !GetAtt DocsBucket.Arn
+          InclusionPrefixes: ["fashion/"]
+      VectorIngestionConfiguration:
+        ChunkingConfiguration:
+          ChunkingStrategy: FIXED_SIZE
+          FixedSizeChunkingConfiguration: { MaxTokens: 300, OverlapPercentage: 20 }
+
+  # ---------------- Web (S3 + CloudFront) ----------------
+  # CloudFront serves the static page from a private bucket (OAC) and passes
+  # /api/* to the ALB, so the page and the API share one HTTPS origin.
+  WebBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  WebOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${Prefix}-web-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  Cdn:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "${Prefix} chatbot web"
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: web
+            DomainName: !GetAtt WebBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebOac.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: api
+            DomainName: !GetAtt Alb.DNSName
+            CustomOriginConfig:
+              OriginProtocolPolicy: http-only
+              HTTPPort: 80
+              OriginReadTimeout: 60
+        DefaultCacheBehavior:
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6  # Managed-CachingOptimized
+          Compress: true
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad  # Managed-CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # Managed-AllViewerExceptHostHeader
+  WebBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${WebBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                "AWS:SourceArn": !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Cdn}"
+
   # ---------------- IAM ----------------
   TaskExecRole:
     Type: AWS::IAM::Role
@@ -301,6 +546,14 @@ Resources:
                 Action: s3:ListBucket
                 Resource: !GetAtt DocsBucket.Arn
                 Condition: { StringLike: { "s3:prefix": ["food/*"] } }
+              - Effect: Allow
+                Action: bedrock:Retrieve
+                Resource: !GetAtt FoodKb.KnowledgeBaseArn
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/apac.${ChatFoundationModel}"
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${ChatFoundationModel}"
   FashionTaskRole:
     Type: AWS::IAM::Role
     Properties:
@@ -323,6 +576,14 @@ Resources:
                 Action: s3:ListBucket
                 Resource: !GetAtt DocsBucket.Arn
                 Condition: { StringLike: { "s3:prefix": ["fashion/*"] } }
+              - Effect: Allow
+                Action: bedrock:Retrieve
+                Resource: !GetAtt FashionKb.KnowledgeBaseArn
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/apac.${ChatFoundationModel}"
+                  - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/${ChatFoundationModel}"
 
   BuildRole:
     Type: AWS::IAM::Role
@@ -403,6 +664,9 @@ Resources:
             - { Name: SERVICE_NAME, Value: food }
             - { Name: TABLE_NAME, Value: !Ref FoodTable }
             - { Name: AWS_DEFAULT_REGION, Value: !Ref AWS::Region }
+            - { Name: KB_ID, Value: !Ref FoodKb }
+            - { Name: CHAT_MODEL_ID, Value: !Sub "apac.${ChatFoundationModel}" }
+            - { Name: MIN_SCORE, Value: !Ref MinScore }
           LogConfiguration:
             LogDriver: awslogs
             Options:
@@ -428,6 +692,9 @@ Resources:
             - { Name: SERVICE_NAME, Value: fashion }
             - { Name: TABLE_NAME, Value: !Ref FashionTable }
             - { Name: AWS_DEFAULT_REGION, Value: !Ref AWS::Region }
+            - { Name: KB_ID, Value: !Ref FashionKb }
+            - { Name: CHAT_MODEL_ID, Value: !Sub "apac.${ChatFoundationModel}" }
+            - { Name: MIN_SCORE, Value: !Ref MinScore }
           LogConfiguration:
             LogDriver: awslogs
             Options:
@@ -437,7 +704,7 @@ Resources:
 
   FoodService:
     Type: AWS::ECS::Service
-    DependsOn: [FoodRule, EcrApiEndpoint, EcrDkrEndpoint, LogsEndpoint, S3Endpoint]
+    DependsOn: [FoodRule, EcrApiEndpoint, EcrDkrEndpoint, LogsEndpoint, S3Endpoint, BedrockRuntimeEndpoint, BedrockAgentRuntimeEndpoint]
     Properties:
       ServiceName: !Sub "${Prefix}-food"
       Cluster: !Ref Cluster
@@ -458,7 +725,7 @@ Resources:
         - { ContainerName: api, ContainerPort: 8000, TargetGroupArn: !Ref FoodTg }
   FashionService:
     Type: AWS::ECS::Service
-    DependsOn: [FashionRule, EcrApiEndpoint, EcrDkrEndpoint, LogsEndpoint, S3Endpoint]
+    DependsOn: [FashionRule, EcrApiEndpoint, EcrDkrEndpoint, LogsEndpoint, S3Endpoint, BedrockRuntimeEndpoint, BedrockAgentRuntimeEndpoint]
     Properties:
       ServiceName: !Sub "${Prefix}-fashion"
       Cluster: !Ref Cluster
@@ -528,3 +795,10 @@ Outputs:
   ImageRepoUri: { Value: !GetAtt ImageRepo.RepositoryUri }
   FoodTable: { Value: !Ref FoodTable }
   FashionTable: { Value: !Ref FashionTable }
+  FoodKbId: { Value: !Ref FoodKb }
+  FashionKbId: { Value: !Ref FashionKb }
+  FoodDataSourceId: { Value: !GetAtt FoodKbSource.DataSourceId }
+  FashionDataSourceId: { Value: !GetAtt FashionKbSource.DataSourceId }
+  WebBucket: { Value: !Ref WebBucket }
+  CdnId: { Value: !Ref Cdn }
+  WebUrl: { Value: !Sub "https://${Cdn.DomainName}" }

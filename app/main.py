@@ -1,7 +1,8 @@
-"""2주차 테스트 API.
+"""식품관, 패션관 RAG 챗봇 API.
 
 같은 이미지를 식품관(food)과 패션관(fashion) ECS 서비스에 배포하고,
-환경 변수 SERVICE_NAME으로 어느 서비스인지 구분한다.
+환경 변수 SERVICE_NAME으로 어느 서비스인지 구분한다. 각 서비스는 자기
+Knowledge Base(KB_ID)만 검색한다.
 """
 
 import json
@@ -9,10 +10,13 @@ import os
 import time
 import urllib.request
 import uuid
+from typing import Literal
 
 import boto3
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app import rag
 
 SERVICE = os.environ.get("SERVICE_NAME", "local")
 TABLE = os.environ.get("TABLE_NAME")
@@ -79,3 +83,49 @@ def write_log(service: str, body: LogIn):
     }
     _chat_table().put_item(Item=item)
     return {"service": SERVICE, "saved": item["id"], "table": TABLE}
+
+
+class ChatIn(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+
+
+class FeedbackIn(BaseModel):
+    id: str
+    rating: Literal["up", "down"]
+
+
+@app.post("/api/{service}/chat")
+def chat(service: str, body: ChatIn):
+    """질문 -> 자기 KB 검색 -> 근거 판정 -> 답변과 출처. 대화 기록은 쓰기만 한다."""
+    _own(service)
+    result = rag.answer(SERVICE, body.question.strip())
+    now = int(time.time())
+    log_id = str(uuid.uuid4())
+    _chat_table().put_item(Item={
+        "id": log_id,
+        "createdAt": now,
+        "question": body.question,
+        "answer": result["answer"],
+        "noEvidence": result["noEvidence"],
+        "reason": result["reason"],
+        "topScore": str(result["topScore"]),
+        "sources": [s["file"] for s in result["sources"]],
+        "expiresAt": now + LOG_TTL_DAYS * 86400,
+    })
+    return {"service": SERVICE, "id": log_id, **result}
+
+
+@app.post("/api/{service}/feedback")
+def feedback(service: str, body: FeedbackIn):
+    """좋아요, 싫어요를 같은 대화 기록에 붙인다. 없는 기록이면 만들지 않는다."""
+    _own(service)
+    try:
+        _chat_table().update_item(
+            Key={"id": body.id},
+            UpdateExpression="SET rating = :r",
+            ConditionExpression="attribute_exists(id)",
+            ExpressionAttributeValues={":r": body.rating},
+        )
+    except _chat_table().meta.client.exceptions.ConditionalCheckFailedException:
+        raise HTTPException(404, "unknown chat id")
+    return {"service": SERVICE, "id": body.id, "rating": body.rating}
