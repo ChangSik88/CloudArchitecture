@@ -12,16 +12,17 @@
 |---|---|---|---|
 | 1주차 | 서비스 기획, AWS 아키텍처 설계 | 서비스 기획서, [구성도](docs/architecture.png) | 없음 (설계만) |
 | 2주차 | AWS 환경, 개발 환경 구성 | 환경 구성 보고서. 테스트 API, CloudFormation 스택, Colab 배포 노트북 | [`week2` 태그](https://github.com/ChangSik88/CloudArchitecture/tree/week2) ([PR #1](https://github.com/ChangSik88/CloudArchitecture/pull/1)) |
-| 3주차 | RAG 챗봇 MVP 구현, 디버깅 | 진행 중. 자사 규정 KB 문서 완료 ([PR #3](https://github.com/ChangSik88/CloudArchitecture/pull/3)) | `main` |
+| 3주차 | RAG 챗봇 MVP 구현, 디버깅 | 진행 중. KB 문서([PR #3](https://github.com/ChangSik88/CloudArchitecture/pull/3)), RAG API, 웹 화면, [week3_rag.ipynb](https://colab.research.google.com/github/ChangSik88/CloudArchitecture/blob/main/notebooks/week3_rag.ipynb) | `main` |
 
 ## 구조
 
 ```
-app/                FastAPI API (같은 이미지를 food, fashion 서비스에 배포)
+app/                FastAPI API (같은 이미지를 food, fashion 서비스에 배포). rag.py가 검색, 근거 판정, 답변 생성
+web/                챗봇 웹 화면 (S3 + CloudFront로 배포, /api/*는 ALB로 전달)
 Dockerfile          API 이미지
 buildspec.yml       CodeBuild 이미지 빌드 설정
-infra/stack.yaml    CloudFormation 스택 (VPC, ALB, ECS Fargate, IAM, S3, DynamoDB, CodeBuild)
-notebooks/          Colab 배포 노트북
+infra/stack.yaml    CloudFormation 스택 (VPC, ALB, ECS Fargate, IAM, S3, DynamoDB, CodeBuild, 서비스별 Bedrock KB + S3 Vectors, CloudFront)
+notebooks/          Colab 배포 노트북 (deploy.ipynb: 2주차 테스트 API, week3_rag.ipynb: 3주차 RAG MVP)
 kb/                 Knowledge Base에 넣을 자사 규정 (가상 기업 모아홈쇼핑, 직접 작성)
   food/policy/      식품관 규정, FAQ, 법령 요지, 고객센터 안내
   fashion/policy/   패션관 규정, FAQ, 법령 요지, 고객센터 안내
@@ -44,6 +45,8 @@ docs/               구성도, kb.html (KB 문서 뷰어, scripts/build_kb_viewe
 | `GET /api/{food\|fashion}/health` | 상태 검사 |
 | `GET /api/{food\|fashion}/info` | 응답한 작업의 가용 영역과 작업 ID |
 | `POST /api/{food\|fashion}/log` | 자기 서비스 대화 기록 테이블에 쓰기 (`{"message": "..."}`) |
+| `POST /api/{food\|fashion}/chat` | RAG 답변 (`{"question": "..."}`). 자기 KB 검색 → 최고 유사도가 `MIN_SCORE` 미만이거나 모델이 근거 없음으로 판단하면 고객센터 안내 → 답변, 출처(규정 우선), 대화 기록 쓰기 |
+| `POST /api/{food\|fashion}/feedback` | 답변 평가를 같은 대화 기록에 붙임 (`{"id": "...", "rating": "up\|down"}`) |
 
 ## 로컬 실행
 
