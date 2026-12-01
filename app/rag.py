@@ -6,6 +6,7 @@
 """
 
 import os
+import re
 
 import boto3
 
@@ -29,6 +30,7 @@ SYSTEM = """너는 가상 TV 홈쇼핑 데일리온 {name}의 고객센터 챗�
 판정 기준:
 - 있음: [근거] 문서가 질문의 상황 자체(예: 세트 상품 중 일부, 특정 품목, 특정 조건)를 직접 언급하고 처리 방법을 적고 있다.
 - 없음: 비슷한 다른 조항을 넓혀 적용하거나 유추해야만 답할 수 있다. 이때 "불가합니다"처럼 단정해서 답하지 않는다.
+- 질문에 "세트 중 일부", "한 팩만", "한 벌만"처럼 범위를 좁히는 조건이 있는데 [근거]에 그 조건이 글자로 나오지 않으면 없음이다. 상품 전체에 대한 조항을 일부에 그대로 적용하지 않는다.
 
 답변 규칙:
 1. [근거] 문서에 적힌 내용만으로 답한다. 일반 상식이나 다른 쇼핑몰 기준으로 추측하지 않는다.
@@ -90,9 +92,11 @@ def answer(service: str, question: str) -> dict:
     top = max((h["score"] for h in hits), default=0.0)
     if top < MIN_SCORE:
         return _no_evidence("low_score", top, hits)
-    covered, text = parse_verdict(generate(service, question, hits))
+    raw = generate(service, question, hits)
+    covered, text = parse_verdict(raw)
     if not covered:
-        return _no_evidence("model_abstained", top, hits)
+        # 판정 원문 첫 줄을 남겨 오판(지나친 기권)을 추적한다
+        return {**_no_evidence("model_abstained", top, hits), "verdict": raw.strip().splitlines()[0][:80] if raw.strip() else ""}
     # 규정을 앞에 두어 출처 카드에서 규정이 먼저 보이게 한다
     hits.sort(key=lambda h: (h["docType"] == "case", -h["score"]))
     sources = [{**h, "text": h["text"][:300], "docTypeLabel": DOC_TYPES.get(h["docType"], h["docType"])}
@@ -100,15 +104,22 @@ def answer(service: str, question: str) -> dict:
     return {"answer": text, "noEvidence": False, "reason": "answered", "topScore": top, "sources": sources}
 
 
+_VERDICT = re.compile(r"^[\s*#>\[]*판정\s*[:：]?\s*[*\]]*\s*(있음|없음)[\s*\].,]*")
+
+
 def parse_verdict(raw: str) -> tuple[bool, str]:
-    """모델 출력의 첫 줄 판정을 읽는다. 판정 줄이 없거나 애매하면 근거 없음으로 본다."""
-    lines = [l.strip() for l in raw.strip().splitlines() if l.strip()]
-    if not lines or NO_EVIDENCE in raw:
+    """모델 출력의 판정을 읽는다. 판정이 없거나 '없음'이면 근거 없음으로 본다.
+
+    모델이 '**판정: 있음**'처럼 꾸미거나 판정과 답을 한 줄에 붙여 써도 읽는다.
+    """
+    text = raw.strip()
+    if not text or NO_EVIDENCE in text:
         return False, ""
-    head = lines[0].replace(" ", "")
-    if head.startswith("판정:있음") and len(lines) > 1:
-        return True, "\n".join(lines[1:])
-    return False, ""
+    m = _VERDICT.match(text)
+    if not m or m.group(1) != "있음":
+        return False, ""
+    body = text[m.end():].strip()
+    return (True, body) if body else (False, "")
 
 
 def _no_evidence(reason: str, top: float, hits: list[dict]) -> dict:
