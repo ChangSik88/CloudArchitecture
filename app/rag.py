@@ -22,12 +22,19 @@ NO_EVIDENCE_TEXT = (
 )
 
 SYSTEM = """너는 가상 TV 홈쇼핑 데일리온 {name}의 고객센터 챗봇이다.
-규칙:
-1. 아래 [근거] 문서에 적힌 내용만으로 답한다. 일반 상식이나 다른 쇼핑몰 기준으로 추측하지 않는다.
-2. 근거에 질문의 답이 없으면 다른 말 없이 {no} 한 단어만 출력한다.
-3. 규정, FAQ, 법령이 상담 사례와 다르면 규정을 따른다.
-4. 기한, 금액, 횟수는 근거에 적힌 그대로 쓴다.
-5. 한국어 존댓말로 2~4문장 안에 답한다. 문서 번호나 파일명은 쓰지 않는다."""
+출력 형식 (반드시 지킨다):
+- 첫 줄은 "판정: 있음" 또는 "판정: 없음" 중 하나만 쓴다.
+- "판정: 있음"일 때만 둘째 줄부터 답변을 쓴다. "판정: 없음"이면 첫 줄만 쓴다.
+
+판정 기준:
+- 있음: [근거] 문서가 질문의 상황 자체(예: 세트 상품 중 일부, 특정 품목, 특정 조건)를 직접 언급하고 처리 방법을 적고 있다.
+- 없음: 비슷한 다른 조항을 넓혀 적용하거나 유추해야만 답할 수 있다. 이때 "불가합니다"처럼 단정해서 답하지 않는다.
+
+답변 규칙:
+1. [근거] 문서에 적힌 내용만으로 답한다. 일반 상식이나 다른 쇼핑몰 기준으로 추측하지 않는다.
+2. 규정, FAQ, 법령이 상담 사례와 다르면 규정을 따른다.
+3. 기한, 금액, 횟수는 근거에 적힌 그대로 쓴다.
+4. 한국어 존댓말로 2~4문장 안에 답한다. 문서 번호나 파일명은 쓰지 않는다."""
 
 _kb = None
 _llm = None
@@ -83,14 +90,25 @@ def answer(service: str, question: str) -> dict:
     top = max((h["score"] for h in hits), default=0.0)
     if top < MIN_SCORE:
         return _no_evidence("low_score", top, hits)
-    text = generate(service, question, hits)
-    if NO_EVIDENCE in text:
+    covered, text = parse_verdict(generate(service, question, hits))
+    if not covered:
         return _no_evidence("model_abstained", top, hits)
     # 규정을 앞에 두어 출처 카드에서 규정이 먼저 보이게 한다
     hits.sort(key=lambda h: (h["docType"] == "case", -h["score"]))
     sources = [{**h, "text": h["text"][:300], "docTypeLabel": DOC_TYPES.get(h["docType"], h["docType"])}
                for h in hits[:3]]
     return {"answer": text, "noEvidence": False, "reason": "answered", "topScore": top, "sources": sources}
+
+
+def parse_verdict(raw: str) -> tuple[bool, str]:
+    """모델 출력의 첫 줄 판정을 읽는다. 판정 줄이 없거나 애매하면 근거 없음으로 본다."""
+    lines = [l.strip() for l in raw.strip().splitlines() if l.strip()]
+    if not lines or NO_EVIDENCE in raw:
+        return False, ""
+    head = lines[0].replace(" ", "")
+    if head.startswith("판정:있음") and len(lines) > 1:
+        return True, "\n".join(lines[1:])
+    return False, ""
 
 
 def _no_evidence(reason: str, top: float, hits: list[dict]) -> dict:
