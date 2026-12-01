@@ -23,7 +23,7 @@ Dockerfile          API 이미지
 buildspec.yml       CodeBuild 이미지 빌드 설정
 infra/stack.yaml    CloudFormation 스택 (VPC, ALB, ECS Fargate, IAM, S3, DynamoDB, CodeBuild, 서비스별 Bedrock KB + S3 Vectors, CloudFront)
 notebooks/          Colab 배포 노트북 (deploy.ipynb: 2주차 테스트 API, week3_rag.ipynb: 3주차 RAG MVP)
-kb/                 Knowledge Base에 넣을 자사 규정 (가상 기업 모아홈쇼핑, 직접 작성)
+kb/                 Knowledge Base에 넣을 자사 규정 (가상 기업 데일리온, 직접 작성)
   food/policy/      식품관 규정, FAQ, 법령 요지, 고객센터 안내
   fashion/policy/   패션관 규정, FAQ, 법령 요지, 고객센터 안내
   demo_cases/       시연 때 Colab으로 올리는 상담 사례 (처음 동기화에서 제외)

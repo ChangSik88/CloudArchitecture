@@ -86,7 +86,7 @@ def section(svc: str, name: str) -> str:
 def main():
     facts = md_to_html((KB / "POLICY_FACTS.md").read_text(encoding="utf-8"))
     page = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
-<title>모아홈쇼핑 RAG 챗봇 KB 문서</title>
+<title>데일리온 RAG 챗봇 KB 문서</title>
 <style>
 body{{font-family:'Malgun Gothic',sans-serif;max-width:1100px;margin:0 auto;padding:24px;color:#222;background:#fafafa}}
 nav a{{margin-right:16px;font-weight:bold;color:#0a58ca;text-decoration:none}}
@@ -100,7 +100,7 @@ summary{{cursor:pointer;font-size:16px}} small{{color:#888}}
 .badge{{display:inline-block;font-size:12px;padding:1px 6px;margin-right:8px;border-radius:4px;background:#eee}}
 h2{{margin-top:40px;border-bottom:2px solid #333}}
 </style>
-<h1>모아홈쇼핑(가상) RAG 챗봇 KB 문서</h1>
+<h1>데일리온(가상) RAG 챗봇 KB 문서</h1>
 <nav><a href="#arch">아키텍처</a><a href="#facts">고유 조건 요약</a><a href="#food">식품관</a><a href="#fashion">패션관</a></nav>
 <section id="arch"><h2>아키텍처</h2><img src="architecture.png" alt="AWS 아키텍처 구성도"></section>
 <section id="facts"><h2>고유 조건 요약 (POLICY_FACTS.md)</h2>{facts}</section>
