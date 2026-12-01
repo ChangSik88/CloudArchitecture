@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f7a47">
-<title>모아홈쇼핑 고객센터 챗봇</title>
+<title>데일리온 고객센터 챗봇</title>
 <style>
   :root {
     --food: #1f7a47; --food-soft: #e7f4ec; --food-ink: #145232;
@@ -158,9 +158,9 @@
 <div class="app">
   <header>
     <div class="brand">
-      <div class="logo" aria-hidden="true">모아</div>
+      <div class="logo" aria-hidden="true">D</div>
       <div class="brand-text">
-        <h1>모아홈쇼핑 고객센터</h1>
+        <h1>데일리온 고객센터</h1>
         <p class="status"><span class="dot" aria-hidden="true"></span>AI 상담 24시간 · 상담원 평일 09:00~18:00</p>
       </div>
       <a class="call" href="tel:15000000" aria-label="고객센터 1500-0000 전화 걸기">
@@ -258,7 +258,7 @@ function addWelcome(svc) {
   day.innerHTML = `<span>${esc(new Date().toLocaleDateString("ko-KR", { month: "long", day: "numeric", weekday: "short" }))}</span>`;
   logEl(svc).appendChild(day);
   addMsg(svc, "bot", botFrame(svc,
-    `<span class="txt">안녕하세요, 모아홈쇼핑 <b>${esc(NAMES[svc])}</b>(${esc(DESC[svc])}) AI 상담입니다.\n배송·교환·반품·AS 문의를 ${esc(NAMES[svc])} 규정 문서에 근거해 답해 드려요.\n근거를 찾지 못하면 상담원 연결을 안내해 드릴게요.</span>`));
+    `<span class="txt">안녕하세요, 데일리온 <b>${esc(NAMES[svc])}</b>(${esc(DESC[svc])}) AI 상담입니다.\n배송·교환·반품·AS 문의를 ${esc(NAMES[svc])} 규정 문서에 근거해 답해 드려요.\n근거를 찾지 못하면 상담원 연결을 안내해 드릴게요.</span>`));
 }
 
 function addUser(svc, text) {
