@@ -1,4 +1,4 @@
-"""검색 -> 근거 판정 -> 답변 생성.
+﻿"""검색 -> 근거 판정 -> 답변 생성.
 
 근거 부족은 두 단계로 판정한다.
 1. 검색 최고 점수가 MIN_SCORE 미만이면 모델을 부르지 않는다.
@@ -10,6 +10,7 @@ import re
 import time
 
 import boto3
+from botocore.config import Config
 
 KB_ID = os.environ.get("KB_ID", "")
 MODEL_ID = os.environ.get("CHAT_MODEL_ID", "apac.amazon.nova-lite-v1:0")
@@ -47,8 +48,12 @@ _llm = None
 def _clients():
     global _kb, _llm
     if _kb is None:
-        _kb = boto3.client("bedrock-agent-runtime")
-        _llm = boto3.client("bedrock-runtime")
+        # 기본 대기 시간(읽기 60초)이면 응답 없는 연결 하나가 ALB 60초 제한까지 요청을 붙잡아 504가 된다.
+        # 평소 응답은 1~2초이므로 짧게 끊고 한 번 더 시도한다.
+        _kb = boto3.client("bedrock-agent-runtime", config=Config(
+            connect_timeout=3, read_timeout=10, retries={"max_attempts": 2, "mode": "standard"}))
+        _llm = boto3.client("bedrock-runtime", config=Config(
+            connect_timeout=3, read_timeout=15, retries={"max_attempts": 2, "mode": "standard"}))
     return _kb, _llm
 
 
