@@ -7,6 +7,7 @@ Knowledge Base(KB_ID)만 검색한다.
 
 import json
 import os
+import threading
 import time
 import urllib.request
 import uuid
@@ -24,6 +25,7 @@ LOG_TTL_DAYS = 30
 
 app = FastAPI(title=f"ragbot-{SERVICE}")
 _table = None
+_bedrock_slots = threading.BoundedSemaphore(int(os.environ.get("BEDROCK_CONCURRENCY", "4")))
 
 
 def _emit(event: str, metrics: dict | None = None, **fields) -> None:
@@ -135,12 +137,22 @@ def chat(service: str, body: ChatIn):
     """질문 -> 자기 KB 검색 -> 근거 판정 -> 답변과 출처. 대화 기록은 쓰기만 한다."""
     _own(service)
     t0 = time.time()
+    # 작업당 동시 Bedrock 호출 수를 막아, 한 서비스가 계정 단위 호출 한도를 다 쓰지 못하게 한다.
+    # 자리가 없으면 Bedrock을 부르지 않고 바로 429로 돌려보낸다 (부하 차단).
+    if not _bedrock_slots.acquire(blocking=False):
+        _emit("chat", {"Shed": 1, "ChatError": 0}, reason="shed")
+        raise HTTPException(429, "busy", headers={"Retry-After": "3"})
     try:
         result = rag.answer(SERVICE, body.question.strip())
     except Exception as e:  # Bedrock 제한 초과, 시간 초과 등
         code = getattr(e, "response", {}).get("Error", {}).get("Code", type(e).__name__)
-        _emit("chat", {"ChatError": 1, "TotalMs": int((time.time() - t0) * 1000)}, errorType=code)
+        _emit("chat", {"ChatError": 1, "Shed": 0, "TotalMs": int((time.time() - t0) * 1000)},
+              errorType=code, stage=getattr(e, "stage", "unknown"))
+        if code == "ThrottlingException":
+            raise HTTPException(429, "busy", headers={"Retry-After": "3"})
         raise HTTPException(502, "upstream error")
+    finally:
+        _bedrock_slots.release()
     tm = result.get("timings", {})
     _emit("chat", {
         "TotalMs": int((time.time() - t0) * 1000),
@@ -148,6 +160,7 @@ def chat(service: str, body: ChatIn):
         "GenerateMs": tm.get("generateMs", 0),
         "NoEvidence": int(result["noEvidence"]),
         "ChatError": 0,
+        "Shed": 0,
     }, reason=result["reason"], topScore=result["topScore"])
     now = int(time.time())
     log_id = str(uuid.uuid4())

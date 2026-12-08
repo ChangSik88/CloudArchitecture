@@ -22,6 +22,10 @@ Parameters:
     Type: String
     Default: amazon.nova-lite-v1:0
     Description: Called through the APAC cross-region inference profile (apac.<id>).
+  BedrockConcurrency:
+    Type: String
+    Default: "1"
+    Description: Max concurrent Bedrock calls per task. Extra requests get 429 so one service cannot use up the account-level quota.
   MinScore:
     Type: String
     Default: "0.4"
@@ -669,6 +673,7 @@ Resources:
             - { Name: KB_ID, Value: !Ref FoodKb }
             - { Name: CHAT_MODEL_ID, Value: !Sub "apac.${ChatFoundationModel}" }
             - { Name: MIN_SCORE, Value: !Ref MinScore }
+            - { Name: BEDROCK_CONCURRENCY, Value: !Ref BedrockConcurrency }
           LogConfiguration:
             LogDriver: awslogs
             Options:
@@ -697,6 +702,7 @@ Resources:
             - { Name: KB_ID, Value: !Ref FashionKb }
             - { Name: CHAT_MODEL_ID, Value: !Sub "apac.${ChatFoundationModel}" }
             - { Name: MIN_SCORE, Value: !Ref MinScore }
+            - { Name: BEDROCK_CONCURRENCY, Value: !Ref BedrockConcurrency }
           LogConfiguration:
             LogDriver: awslogs
             Options:
@@ -827,7 +833,9 @@ Resources:
             ["Ragbot","NoEvidence","Service","food",{"label":"food no-evidence rate","stat":"Average"}],
             ["Ragbot","NoEvidence","Service","fashion",{"label":"fashion no-evidence rate","stat":"Average"}],
             ["Ragbot","ChatError","Service","food",{"label":"food chat errors","stat":"Sum"}],
-            ["Ragbot","ChatError","Service","fashion",{"label":"fashion chat errors","stat":"Sum"}]]}},
+            ["Ragbot","ChatError","Service","fashion",{"label":"fashion chat errors","stat":"Sum"}],
+            ["Ragbot","Shed","Service","food",{"label":"food busy (429)","stat":"Sum"}],
+            ["Ragbot","Shed","Service","fashion",{"label":"fashion busy (429)","stat":"Sum"}]]}},
           {"type":"log","x":0,"y":24,"width":24,"height":6,"properties":{"title":"Failed requests (status 500+)","region":"${AWS::Region}","view":"table","query":"SOURCE '${FoodLogs}' | SOURCE '${FashionLogs}' | fields @timestamp, service, endpoint, status, ms | filter event = 'request' and status >= 500 | sort @timestamp desc | limit 20"}}
         ]}
 
