@@ -7,6 +7,7 @@
 
 import os
 import re
+import time
 
 import boto3
 
@@ -89,20 +90,26 @@ def generate(service: str, question: str, hits: list[dict]) -> str:
 
 
 def answer(service: str, question: str) -> dict:
+    t0 = time.time()
     hits = retrieve(question)
+    t1 = time.time()
+    timings = {"retrieveMs": int((t1 - t0) * 1000), "generateMs": 0}
     top = max((h["score"] for h in hits), default=0.0)
     if top < MIN_SCORE:
-        return _no_evidence("low_score", top, hits)
+        return {**_no_evidence("low_score", top, hits), "timings": timings}
     raw = generate(service, question, hits)
+    timings["generateMs"] = int((time.time() - t1) * 1000)
     covered, text = parse_verdict(raw)
     if not covered:
         # 판정 원문 첫 줄을 남겨 오판(지나친 기권)을 추적한다
-        return {**_no_evidence("model_abstained", top, hits), "verdict": raw.strip().splitlines()[0][:80] if raw.strip() else ""}
+        return {**_no_evidence("model_abstained", top, hits), "timings": timings,
+                "verdict": raw.strip().splitlines()[0][:80] if raw.strip() else ""}
     # 규정을 앞에 두어 출처 카드에서 규정이 먼저 보이게 한다
     hits.sort(key=lambda h: (h["docType"] == "case", -h["score"]))
     sources = [{**h, "text": h["text"][:300], "docTypeLabel": DOC_TYPES.get(h["docType"], h["docType"])}
                for h in hits[:3]]
-    return {"answer": text, "noEvidence": False, "reason": "answered", "topScore": top, "sources": sources}
+    return {"answer": text, "noEvidence": False, "reason": "answered", "topScore": top,
+            "sources": sources, "timings": timings}
 
 
 _VERDICT = re.compile(r"^[\s*#>\[]*판정\s*[:：]?\s*[*\]]*\s*(있음|없음)[\s*\].,]*")

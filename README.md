@@ -13,6 +13,7 @@
 | 1주차 | 서비스 기획, AWS 아키텍처 설계 | 서비스 기획서, [구성도](docs/architecture.png) | 없음 (설계만) |
 | 2주차 | AWS 환경, 개발 환경 구성 | 환경 구성 보고서. 테스트 API, CloudFormation 스택, Colab 배포 노트북 | [`week2` 태그](https://github.com/ChangSik88/CloudArchitecture/tree/week2) ([PR #1](https://github.com/ChangSik88/CloudArchitecture/pull/1)) |
 | 3주차 | RAG 챗봇 MVP 구현, 디버깅 | 진행 중. KB 문서([PR #3](https://github.com/ChangSik88/CloudArchitecture/pull/3)), RAG API, 웹 화면, [week3_rag.ipynb](https://colab.research.google.com/github/ChangSik88/CloudArchitecture/blob/main/notebooks/week3_rag.ipynb) | `main` |
+| 4주차 | 서비스 모니터링, 운영 결과 분석 | 진행 중. [계획](docs/week4-plan.md), CloudWatch 대시보드와 알람, 부하 시험, [week4_ops.ipynb](https://colab.research.google.com/github/ChangSik88/CloudArchitecture/blob/main/notebooks/week4_ops.ipynb) | 이 브랜치 |
 
 ## 구조
 
@@ -22,7 +23,7 @@ web/                챗봇 웹 화면 (S3 + CloudFront로 배포, /api/*는 ALB�
 Dockerfile          API 이미지
 buildspec.yml       CodeBuild 이미지 빌드 설정
 infra/stack.yaml    CloudFormation 스택 (VPC, ALB, ECS Fargate, IAM, S3, DynamoDB, CodeBuild, 서비스별 Bedrock KB + S3 Vectors, CloudFront)
-notebooks/          Colab 배포 노트북 (deploy.ipynb: 2주차 테스트 API, week3_rag.ipynb: 3주차 RAG MVP)
+notebooks/          Colab 배포 노트북 (deploy.ipynb: 2주차 테스트 API, week3_rag.ipynb: 3주차 RAG MVP, week4_ops.ipynb: 4주차 모니터링과 부하 시험)
 kb/                 Knowledge Base에 넣을 자사 규정 (가상 기업 데일리온, 직접 작성)
   food/policy/      식품관 규정, FAQ, 법령 요지, 고객센터 안내
   fashion/policy/   패션관 규정, FAQ, 법령 요지, 고객센터 안내

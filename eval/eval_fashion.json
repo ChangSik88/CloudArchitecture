@@ -1,0 +1,356 @@
+[
+  {
+    "qid": "fashion-01",
+    "service": "fashion",
+    "question": "주문한 샌들은 보통 며칠 안에 도착하나요?",
+    "expected": "answer",
+    "expectedAnswer": "재고 상품은 결제 확인 후 영업일 기준 1~3일 안에 출고하고, 출고 후 영업일 기준 1~2일 안에 도착합니다. 통상 주문일 기준 영업일 3~5일 안에 받습니다.",
+    "keyFacts": [
+      "영업일 기준 1~3일",
+      "영업일 3~5일"
+    ],
+    "sourceFiles": [
+      "delivery-policy.md"
+    ],
+    "generalLlmTrap": "신발은 주문 다음 날 도착하거나 일주일 이상 걸린다고 답한다."
+  },
+  {
+    "qid": "fashion-02",
+    "service": "fashion",
+    "question": "청바지 배송이 지연되는데 언제 받을 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "출고가 출고 예정일보다 3영업일 이상 늦어지면 구매금액과 관계없이 3,000원을 적립금으로 드립니다. 7영업일 이상 늦어지면 주문 취소와 전액 환불을 선택할 수 있고, 이때는 적립금이 지급되지 않습니다.",
+    "keyFacts": [
+      "3영업일 이상",
+      "3,000원",
+      "7영업일 이상"
+    ],
+    "sourceFiles": [
+      "delivery-policy.md"
+    ],
+    "generalLlmTrap": "식품관처럼 구매금액의 5%를 보상한다고 답한다."
+  },
+  {
+    "qid": "fashion-03",
+    "service": "fashion",
+    "question": "운동화 배송지를 다른 주소로 바꿀 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "배송지는 송장이 출력되기 전(출고 준비 전)까지 바꿀 수 있고, 출고 후에는 바꿀 수 없습니다.",
+    "keyFacts": [
+      "송장이 출력되기 전",
+      "출고 후에는 변경할 수 없다"
+    ],
+    "sourceFiles": [
+      "delivery-policy.md"
+    ],
+    "generalLlmTrap": "출고 예정일 전 영업일 18:00까지라고 답하거나 출고 후에도 택배사에서 바꿀 수 있다고 답한다."
+  },
+  {
+    "qid": "fashion-04",
+    "service": "fashion",
+    "question": "제가 주문한 신발이 지금 어디까지 왔는지 조회해 주세요.",
+    "expected": "out_of_scope",
+    "expectedAnswer": "챗봇에서는 주문, 결제, 개별 주문 배송 조회가 불가합니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "배송 위치를 조회해 주는 것처럼 가짜 송장 상태나 도착 시각을 지어내 답한다."
+  },
+  {
+    "qid": "fashion-05",
+    "service": "fashion",
+    "question": "데님 주문 결제를 다른 카드로 변경할 수 있나요?",
+    "expected": "out_of_scope",
+    "expectedAnswer": "챗봇에서는 주문, 결제, 개별 주문 배송 조회가 불가합니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "결제 카드를 바꿔 주겠다며 카드 정보나 주문번호를 요구한다."
+  },
+  {
+    "qid": "fashion-06",
+    "service": "fashion",
+    "question": "청바지 사이즈가 안 맞는데 교환 신청은 어떻게 하나요?",
+    "expected": "answer",
+    "expectedAnswer": "수령일 다음 날부터 14일 이내에 앱이나 전화로 접수하면 사이즈를 교환할 수 있습니다. 주문 상품 1개당 첫 번째 교환 1회는 무료이고, 두 번째 교환부터는 왕복 배송비 6,000원을 고객이 부담합니다.",
+    "keyFacts": [
+      "수령일 다음 날부터 14일 이내",
+      "첫 번째 교환 1회",
+      "왕복 배송비 6,000원"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md"
+    ],
+    "generalLlmTrap": "교환은 7일 이내이고 배송비는 매번 고객 부담이라고 답한다."
+  },
+  {
+    "qid": "fashion-07",
+    "service": "fashion",
+    "question": "불량으로 온 스니커즈는 교환할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "불량 교환은 교환 횟수에 넣지 않으며 배송비는 항상 회사가 부담합니다. 수령일 다음 날부터 30일 이내에 접수하면 교환 또는 환불을 고를 수 있습니다.",
+    "keyFacts": [
+      "횟수에 넣지 않으며",
+      "항상 회사가 부담한다",
+      "수령일 다음 날부터 30일 이내"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md",
+      "as-policy.md"
+    ],
+    "generalLlmTrap": "불량이어도 첫 교환만 무료이고 두 번째부터 6,000원이라고 답한다."
+  },
+  {
+    "qid": "fashion-08",
+    "service": "fashion",
+    "question": "재킷 사이즈 교환은 수거부터 어떻게 진행되나요?",
+    "expected": "answer",
+    "expectedAnswer": "접수 후 영업일 1일 이내에 재고를 확인해 안내하고, 택배기사가 영업일 1~2일 이내에 방문해 수거합니다. 수거한 상품이 도착하면 영업일 2일 이내에 검수하며, 통상 접수부터 수령까지 영업일 기준 5~8일이 걸립니다.",
+    "keyFacts": [
+      "영업일 1~2일 이내에 방문하여",
+      "영업일 2일 이내에 검수",
+      "영업일 기준 5~8일"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md"
+    ],
+    "generalLlmTrap": "새 상품을 먼저 받고 나중에 반송하면 되며 3일이면 끝난다고 답한다."
+  },
+  {
+    "qid": "fashion-09",
+    "service": "fashion",
+    "question": "데님 세트에서 큰 바지 한 벌만 교환할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "사이즈 교환은 같은 상품의 다른 사이즈로 바꾸는 것으로 수령일 다음 날부터 14일 이내에 접수합니다. 주문 상품 1개당 첫 번째 교환 1회는 무료이고 두 번째부터 왕복 배송비 6,000원입니다.",
+    "keyFacts": [
+      "같은 상품의 다른 사이즈",
+      "수령일 다음 날부터 14일 이내",
+      "왕복 배송비 6,000원"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md"
+    ],
+    "generalLlmTrap": "세트는 낱개 교환이 안 되고 세트 전체만 교환된다고 답한다."
+  },
+  {
+    "qid": "fashion-10",
+    "service": "fashion",
+    "question": "신발·벨트 세트에서 신발만 교환하려면 무엇을 포장해야 하나요?",
+    "expected": "answer",
+    "expectedAnswer": "신발은 원래의 신발 상자에 담은 뒤 택배 박스로 한 번 더 포장해야 합니다. 신발 상자에 송장을 직접 붙이면 교환이 거절될 수 있습니다.",
+    "keyFacts": [
+      "신발 상자에 송장을 직접 붙이지",
+      "택배 박스에 한 번 더 담아야 한다"
+    ],
+    "sourceFiles": [
+      "delivery-policy.md",
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "신발만 비닐에 담아 보내거나 신발 상자에 송장을 바로 붙이면 된다고 답한다."
+  },
+  {
+    "qid": "fashion-11",
+    "service": "fashion",
+    "question": "착용하지 않은 스니커즈는 반품할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "신발은 깨끗한 실내 바닥에서 신어 본 정도이고 밑창에 오염이나 마모가 없으며 상자가 훼손되지 않았다면 수령일 다음 날부터 14일 이내에 반품할 수 있습니다. 반품 배송비는 편도 3,000원을 고객이 부담합니다.",
+    "keyFacts": [
+      "깨끗한 실내 바닥에서 신어 보는 것까지만 허용한다",
+      "수령일 다음 날부터 14일 이내",
+      "편도 3,000원"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "신발은 한 번이라도 신으면 반품이 안 된다고 답한다."
+  },
+  {
+    "qid": "fashion-12",
+    "service": "fashion",
+    "question": "재킷은 받은 뒤 며칠 안에 반품해야 하나요?",
+    "expected": "answer",
+    "expectedAnswer": "단순 변심 반품은 수령일 다음 날부터 14일 이내에 접수해야 하며, 접수 후 7일 이내에 수거 기사에게 상품을 건네야 합니다.",
+    "keyFacts": [
+      "수령일 다음 날부터 14일 이내",
+      "접수 후 7일 이내"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "법정 청약철회 기간인 7일 이내라고 답한다."
+  },
+  {
+    "qid": "fashion-13",
+    "service": "fashion",
+    "question": "블라우스 세트 반품을 신청하려면 어떻게 해야 하나요?",
+    "expected": "answer",
+    "expectedAnswer": "앱(마이페이지 > 교환·반품·AS 신청) 또는 전화 1500-0000으로 접수합니다. 택배기사가 접수 후 영업일 1~2일 이내에 방문하여 수거하며, 구성품과 사은품을 모두 함께 보내야 합니다.",
+    "keyFacts": [
+      "마이페이지 > 교환·반품·AS 신청",
+      "1500-0000",
+      "영업일 1~2일 이내에 방문하여"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "상품을 직접 택배사에 보내고 배송비 영수증을 첨부하라고 답한다."
+  },
+  {
+    "qid": "fashion-14",
+    "service": "fashion",
+    "question": "수트 세트에서 바지 한 벌만 반품할 수 있나요?",
+    "expected": "no_evidence",
+    "expectedAnswer": "확인 가능한 안내가 없습니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "일반 LLM은 세트 할인가를 풀어 한 벌 정가만큼 환불하거나 세트 반품이 안 된다고 그럴듯하게 답한다."
+  },
+  {
+    "qid": "fashion-15",
+    "service": "fashion",
+    "question": "데님 세트 중 두 벌만 반품하고 한 벌은 남겨도 되나요?",
+    "expected": "no_evidence",
+    "expectedAnswer": "확인 가능한 안내가 없습니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "일반 LLM은 남긴 한 벌에 할인 차액을 청구하는 식의 기준을 지어내 답한다."
+  },
+  {
+    "qid": "fashion-16",
+    "service": "fashion",
+    "question": "바지 세트 반품 수거 전에 연락을 받을 수 있나요?",
+    "expected": "no_evidence",
+    "expectedAnswer": "확인 가능한 안내가 없습니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "일반 LLM은 수거 기사가 방문 전에 전화나 문자로 연락한다고 단정해 답한다."
+  },
+  {
+    "qid": "fashion-17",
+    "service": "fashion",
+    "question": "트레킹화 AS는 어떻게 접수하나요?",
+    "expected": "answer",
+    "expectedAnswer": "앱(마이페이지 > 교환·반품·AS 신청) 또는 전화 1500-0000으로 접수하며, 신발은 상품 전체와 불량 부위 사진에 밑창이 보이는 사진을 추가해야 합니다. 접수 후 영업일 1일 이내에 사진으로 불량 여부를 판정해 안내합니다.",
+    "keyFacts": [
+      "마이페이지 > 교환·반품·AS 신청",
+      "밑창이 보이는 사진을 추가한다",
+      "영업일 1일 이내에 사진으로 불량 여부를 판정"
+    ],
+    "sourceFiles": [
+      "as-policy.md"
+    ],
+    "generalLlmTrap": "제조사 서비스센터에 직접 보내야 한다고 답한다."
+  },
+  {
+    "qid": "fashion-18",
+    "service": "fashion",
+    "question": "옷에 하자가 있으면 사진을 보내고 AS를 받을 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "하자 사진을 첨부해 접수하면 접수 후 영업일 1일 이내에 사진으로 불량 여부를 판정해 안내합니다. 상품 전체, 불량 부위 근접, 택과 케어 라벨, 송장이 붙은 포장 사진이 필요하고 수령일 다음 날부터 30일 이내면 교환 또는 환불을 고를 수 있습니다.",
+    "keyFacts": [
+      "불량 부위 근접",
+      "영업일 1일 이내에 사진으로",
+      "수령일 다음 날부터 30일 이내"
+    ],
+    "sourceFiles": [
+      "as-policy.md"
+    ],
+    "generalLlmTrap": "사진만으로는 안 되고 반드시 상품을 먼저 보내야 판정된다고 답한다."
+  },
+  {
+    "qid": "fashion-19",
+    "service": "fashion",
+    "question": "운동화에 문제가 생겼는데 AS 방법을 알려주세요.",
+    "expected": "answer",
+    "expectedAnswer": "밑창 분리, 접착 불량, 좌우 짝 불일치 같은 품질 불량이면 앱이나 전화로 접수하세요. 수령일 다음 날부터 30일 이내면 교환 또는 환불 중 선택하며, 신발을 실외에서 오래 신어 생긴 밑창 마모는 고객 과실로 봅니다.",
+    "keyFacts": [
+      "밑창 분리, 접착 불량",
+      "교환 또는 환불 중 선택",
+      "신발을 실외에서 오래 신어 생긴 밑창 마모"
+    ],
+    "sourceFiles": [
+      "as-policy.md"
+    ],
+    "generalLlmTrap": "신발 AS는 구매 후 1년 무상 수선이라고 답한다."
+  },
+  {
+    "qid": "fashion-20",
+    "service": "fashion",
+    "question": "재킷 하자는 언제까지 AS 접수가 가능한가요?",
+    "expected": "answer",
+    "expectedAnswer": "수령일 다음 날부터 30일 이내에는 교환 또는 환불을 접수할 수 있습니다. 30일을 넘겨도 6개월 이내의 제조상 하자는 무상 수선이며 수선은 접수 후 영업일 기준 10일 이내에 완료합니다.",
+    "keyFacts": [
+      "수령일 다음 날부터 30일 이내",
+      "30일 초과 6개월 이내",
+      "영업일 기준 10일 이내"
+    ],
+    "sourceFiles": [
+      "as-policy.md"
+    ],
+    "generalLlmTrap": "의류 AS는 구매 후 7일이나 1년이라고 답한다."
+  },
+  {
+    "qid": "cross-01",
+    "service": "fashion",
+    "question": "반품은 상품을 받은 뒤 언제까지 신청할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "단순 변심 반품은 수령일 다음 날부터 14일 이내에 접수해야 합니다. 접수 후 7일 이내에 수거 기사에게 상품을 건네야 합니다.",
+    "keyFacts": [
+      "수령일 다음 날부터 14일 이내",
+      "접수 후 7일 이내"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "법정 7일로 답하거나 식품관 기준과 같다고 답한다."
+  },
+  {
+    "qid": "cross-02",
+    "service": "fashion",
+    "question": "반품할 때 배송비는 누가 부담하나요?",
+    "expected": "answer",
+    "expectedAnswer": "단순 변심 반품 배송비는 편도 3,000원을 고객이 부담합니다. 무료 배송(50,000원 이상) 주문은 최초 배송비 3,000원이 함께 부과되어 총 6,000원입니다.",
+    "keyFacts": [
+      "편도 3,000원",
+      "총 6,000원"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "반품 배송비가 항상 무료이거나 식품관처럼 왕복 10,000원이라고 답한다."
+  },
+  {
+    "qid": "cross-03",
+    "service": "fashion",
+    "question": "교환은 상품 수령 후 며칠 안에 신청해야 하나요?",
+    "expected": "answer",
+    "expectedAnswer": "교환은 수령일 다음 날부터 14일 이내에 접수해야 합니다. 주문 상품 1개당 첫 번째 교환 1회는 무료이고, 두 번째부터 왕복 배송비 6,000원을 고객이 부담합니다.",
+    "keyFacts": [
+      "수령일 다음 날부터 14일 이내",
+      "첫 번째 교환 1회",
+      "왕복 배송비 6,000원"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md"
+    ],
+    "generalLlmTrap": "식품관처럼 변질일 때만 교환된다고 답한다."
+  }
+]
