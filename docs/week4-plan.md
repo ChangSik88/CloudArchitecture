@@ -14,7 +14,7 @@
 |---|---|
 | `app/main.py` | 요청 로그(경로, 상태 코드, 처리 시간)와 챗 로그를 JSON 한 줄로 출력. 같은 줄에서 CloudWatch 지표 생성(EMF): 전체, 검색, 생성 시간, 근거 부족 여부, 오류. Bedrock 오류는 502로 응답하고 오류 종류를 기록 |
 | `app/rag.py` | 검색 시간과 생성 시간을 측정해 반환 |
-| `infra/stack.yaml` | CloudWatch 대시보드 `ragbot-mvp-ops`(9개 위젯), 알람 6개(서비스별 정상 대상 없음, p95 10초 초과, 5XX), Container Insights, 확장 정책 쿨다운 단축 |
+| `infra/stack.yaml` | CloudWatch 대시보드 `ragbot-ops`(9개 위젯), 알람 6개(서비스별 정상 대상 없음, p95 10초 초과, 5XX), Container Insights, 확장 정책 쿨다운 단축 |
 | `scripts/loadgen.py` | 부하 생성, ECS 작업 수 기록, 결과 표 출력 |
 | `eval/` | 답변 품질 점검용 평가셋 (식품관 18, 패션관 23) |
 | `notebooks/week4_ops.ipynb` | 위 내용을 순서대로 실행하는 Colab 노트북 |
