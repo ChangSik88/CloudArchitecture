@@ -50,10 +50,11 @@ def _clients():
     if _kb is None:
         # 기본 대기 시간(읽기 60초)이면 응답 없는 연결 하나가 ALB 60초 제한까지 요청을 붙잡아 504가 된다.
         # 평소 응답은 1~2초이므로 짧게 끊고 한 번 더 시도한다.
+        # adaptive: 호출 제한(Throttling)을 받으면 이 작업의 호출 속도를 스스로 늦춘다.
         _kb = boto3.client("bedrock-agent-runtime", config=Config(
-            connect_timeout=3, read_timeout=10, retries={"max_attempts": 2, "mode": "standard"}))
+            connect_timeout=3, read_timeout=10, retries={"max_attempts": 3, "mode": "adaptive"}))
         _llm = boto3.client("bedrock-runtime", config=Config(
-            connect_timeout=3, read_timeout=15, retries={"max_attempts": 2, "mode": "standard"}))
+            connect_timeout=3, read_timeout=15, retries={"max_attempts": 3, "mode": "adaptive"}))
     return _kb, _llm
 
 
@@ -94,15 +95,24 @@ def generate(service: str, question: str, hits: list[dict]) -> str:
     return res["output"]["message"]["content"][0]["text"].strip()
 
 
+def _staged(stage, fn, *args):
+    # 어느 단계(검색, 생성)에서 실패했는지 오류에 표시해 로그로 남긴다
+    try:
+        return fn(*args)
+    except Exception as e:
+        e.stage = stage
+        raise
+
+
 def answer(service: str, question: str) -> dict:
     t0 = time.time()
-    hits = retrieve(question)
+    hits = _staged("retrieve", retrieve, question)
     t1 = time.time()
     timings = {"retrieveMs": int((t1 - t0) * 1000), "generateMs": 0}
     top = max((h["score"] for h in hits), default=0.0)
     if top < MIN_SCORE:
         return {**_no_evidence("low_score", top, hits), "timings": timings}
-    raw = generate(service, question, hits)
+    raw = _staged("generate", generate, service, question, hits)
     timings["generateMs"] = int((time.time() - t1) * 1000)
     covered, text = parse_verdict(raw)
     if not covered:

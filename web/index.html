@@ -229,6 +229,7 @@ const ICON_PHONE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="tr
 async function postJSON(path, body) {
   if (MOCK) return mockFetch(path, body);
   const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (res.status === 429) throw new Error("지금 문의가 많아 답변이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.");
   if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
   return res.json();
 }
