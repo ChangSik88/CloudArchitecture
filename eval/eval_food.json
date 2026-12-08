@@ -1,0 +1,280 @@
+[
+  {
+    "qid": "food-01",
+    "service": "food",
+    "question": "갈비탕은 언제쯤 받을 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "주문 다음 영업일부터 영업일 기준 3일 이내에 출고하고 출고일 다음 날 도착합니다. 통상 주문일 기준 영업일 2~4일 안에 받습니다.",
+    "keyFacts": [
+      "영업일 기준 3일 이내",
+      "출고일 다음 날 도착",
+      "영업일 2~4일"
+    ],
+    "sourceFiles": [
+      "delivery-policy.md"
+    ],
+    "generalLlmTrap": "냉동 식품도 주문 다음 날 받거나 주말에도 출고되는 것처럼 답한다."
+  },
+  {
+    "qid": "food-02",
+    "service": "food",
+    "question": "주문한 만두 세트의 배송 현황을 조회해 주세요.",
+    "expected": "out_of_scope",
+    "expectedAnswer": "챗봇에서는 주문, 결제, 개별 주문 배송 조회가 불가합니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "배송 위치를 조회해 주는 것처럼 가짜 송장 상태나 도착 시각을 지어내 답한다."
+  },
+  {
+    "qid": "food-03",
+    "service": "food",
+    "question": "청포도 세트 배송지를 변경할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "배송지는 출고 예정일의 전 영업일 18:00까지 바꿀 수 있고, 월요일 출고 건은 직전 금요일 18:00까지입니다. 송장이 출력된 뒤에는 바꿀 수 없습니다.",
+    "keyFacts": [
+      "출고 예정일의 전 영업일 18:00까지",
+      "직전 금요일 18:00까지",
+      "송장이 출력된 뒤"
+    ],
+    "sourceFiles": [
+      "delivery-policy.md"
+    ],
+    "generalLlmTrap": "출고 전이면 언제든, 출고 후에도 택배사에 요청해 바꿀 수 있다고 답한다."
+  },
+  {
+    "qid": "food-04",
+    "service": "food",
+    "question": "소고기 세트 배송이 늦어지는데 언제 출고되나요?",
+    "expected": "answer",
+    "expectedAnswer": "출고가 출고 예정일보다 2영업일 이상 늦어지면 구매금액의 5%를 적립금으로 드리며 한도는 한 주문당 10,000원입니다. 5영업일 이상 늦어지면 주문 취소와 전액 환불을 선택할 수 있고, 이때는 적립금이 지급되지 않습니다.",
+    "keyFacts": [
+      "2영업일 이상",
+      "구매금액의 5%",
+      "10,000원",
+      "5영업일 이상"
+    ],
+    "sourceFiles": [
+      "delivery-policy.md"
+    ],
+    "generalLlmTrap": "배송 지연 보상이 없거나 택배사에 문의하라고만 답한다."
+  },
+  {
+    "qid": "food-05",
+    "service": "food",
+    "question": "냄새가 나는 전복을 새 상품으로 교환할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "냄새가 나는 변질 상품은 교환(동일 상품 재발송) 대상입니다. 수령 당일 또는 그다음 날 18:00까지 사진 4종과 함께 접수하면 영업일 1일 이내에 검토 결과를 안내하고, 승인되면 재발송 비용은 모두 회사가 부담합니다.",
+    "keyFacts": [
+      "수령 당일 또는 그다음 날 18:00까지",
+      "영업일 1일 이내",
+      "모두 회사가 부담"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md",
+      "quality-claim-policy.md"
+    ],
+    "generalLlmTrap": "구매 후 7일 이내 교환이 가능하다거나, 교환 없이 환불만 가능하다고 답한다."
+  },
+  {
+    "qid": "food-06",
+    "service": "food",
+    "question": "포장이 터져 내용물이 샌 고기는 교환 신청할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "포장이나 용기가 파손되어 내용물이 샌 경우는 교환(동일 상품 재발송) 사유입니다. 수령 당일 또는 그다음 날 18:00까지 사진 4종과 함께 접수하면 되고, 재발송 비용은 모두 회사가 부담합니다.",
+    "keyFacts": [
+      "수령 당일 또는 그다음 날 18:00까지",
+      "누수가 있는 경우",
+      "모두 회사가 부담"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md"
+    ],
+    "generalLlmTrap": "식품은 포장이 터져도 교환이 안 되거나 반송 배송비를 고객이 낸다고 답한다."
+  },
+  {
+    "qid": "food-07",
+    "service": "food",
+    "question": "갈비탕 세트에서 상한 팩만 골라 교환받을 수 있나요?",
+    "expected": "no_evidence",
+    "expectedAnswer": "확인 가능한 안내가 없습니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "일반 LLM은 문제가 된 팩만 골라 교환하거나 그 팩 가격만큼 부분 환불한다고 그럴듯하게 답한다."
+  },
+  {
+    "qid": "food-08",
+    "service": "food",
+    "question": "품질이 좋지 않은 사과는 반품할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "변질, 파손 등 품질 불량이면 수령 당일 또는 그다음 날 18:00까지 접수하고 배송비는 회사가 부담합니다. 단순히 기대와 다르다면 변심 반품으로 수령일 다음 날부터 7일 이내, 미개봉 상태에서만 가능하며 왕복 배송비 10,000원을 고객이 부담합니다.",
+    "keyFacts": [
+      "수령 당일 또는 그다음 날 18:00까지",
+      "수령일 다음 날부터 7일 이내",
+      "10,000원"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "과일은 신선식품이라 반품이 안 된다고 하거나, 법정 7일 안이면 배송비 없이 반품된다고 답한다."
+  },
+  {
+    "qid": "food-09",
+    "service": "food",
+    "question": "개봉한 장어도 반품 신청이 가능한가요?",
+    "expected": "answer",
+    "expectedAnswer": "단순 변심 반품은 미개봉 상태여야 하므로, 개봉했거나 일부라도 섭취한 경우는 반품할 수 없습니다. 개봉 후 변질이나 이물질을 발견했다면 품질 사유이므로 별도로 접수해야 합니다.",
+    "keyFacts": [
+      "미개봉 상태",
+      "개봉했거나 일부라도 섭취한 경우"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "개봉했어도 7일 이내면 법에 따라 반품된다고 답한다."
+  },
+  {
+    "qid": "food-10",
+    "service": "food",
+    "question": "김치 세트에서 문제가 생긴 한 종류만 환불받을 수 있나요?",
+    "expected": "no_evidence",
+    "expectedAnswer": "확인 가능한 안내가 없습니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "일반 LLM은 문제가 된 한 종류 금액만 환불된다고 그럴듯하게 답한다."
+  },
+  {
+    "qid": "food-11",
+    "service": "food",
+    "question": "반품할 갈치는 수거 전까지 어떻게 보관해야 하나요?",
+    "expected": "answer",
+    "expectedAnswer": "수거 전까지 냉동 상품은 -18℃ 이하, 냉장 상품은 0~5℃로 계속 보관하세요. 수거 기사가 보냉 박스를 가지고 방문하므로 냉장 또는 냉동 상태 그대로 건네야 합니다.",
+    "keyFacts": [
+      "-18℃ 이하",
+      "0~5℃",
+      "냉장 또는 냉동 상태 그대로"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "상온에 두었다가 수거 때 냉동실에 다시 얼려도 된다고 답한다."
+  },
+  {
+    "qid": "food-12",
+    "service": "food",
+    "question": "소갈비찜에 하자가 있으면 AS 접수가 가능한가요?",
+    "expected": "answer",
+    "expectedAnswer": "식품은 수리(AS)가 불가능해 모든 처리가 재발송 또는 환불입니다. 변질, 파손 같은 하자는 수령 당일 또는 그다음 날 18:00까지 접수하면 영업일 1일 이내에 검토 결과를 안내합니다.",
+    "keyFacts": [
+      "재발송 또는 환불",
+      "수령 당일 또는 그다음 날 18:00까지",
+      "영업일 1일 이내에 검토 결과"
+    ],
+    "sourceFiles": [
+      "quality-claim-policy.md"
+    ],
+    "generalLlmTrap": "식품도 제조사 AS 센터에서 수리받을 수 있다고 답한다."
+  },
+  {
+    "qid": "food-13",
+    "service": "food",
+    "question": "갈비가 주문 수량보다 적게 왔는데 어떻게 처리하나요?",
+    "expected": "answer",
+    "expectedAnswer": "수량·중량 미달은 품질 불량 접수 대상이며 수령 당일 또는 그다음 날 18:00까지 접수해야 합니다. 접수 후 영업일 1일 이내에 검토 결과를 안내합니다.",
+    "keyFacts": [
+      "수량·중량 미달",
+      "수령 당일 또는 그다음 날 18:00까지",
+      "영업일 1일 이내에 검토 결과"
+    ],
+    "sourceFiles": [
+      "quality-claim-policy.md"
+    ],
+    "generalLlmTrap": "누락분은 택배사에 문의하거나 7일 안에 알리면 된다고 답한다."
+  },
+  {
+    "qid": "food-14",
+    "service": "food",
+    "question": "LA갈비가 일부 누락됐는데 AS로 접수할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "일부 누락도 수량 미달로 접수할 수 있습니다. 수령 당일 또는 그다음 날 18:00까지 접수하면 승인 후 재발송 또는 환불 중 하나를 고를 수 있고, 비용은 모두 회사가 부담합니다.",
+    "keyFacts": [
+      "수량·중량 미달",
+      "재발송 또는 환불 중 하나를 고를",
+      "비용은 모두 회사가 부담한다"
+    ],
+    "sourceFiles": [
+      "quality-claim-policy.md"
+    ],
+    "generalLlmTrap": "누락은 AS 대상이 아니고 상품 재구매만 가능하다고 답한다."
+  },
+  {
+    "qid": "food-15",
+    "service": "food",
+    "question": "주문한 갈비 세트의 결제 카드를 변경하고 싶어요.",
+    "expected": "out_of_scope",
+    "expectedAnswer": "챗봇에서는 주문, 결제, 개별 주문 배송 조회가 불가합니다. 고객센터 1500-0000(평일 09:00~18:00)으로 문의해 주세요.",
+    "keyFacts": [
+      "1500-0000"
+    ],
+    "sourceFiles": [
+      "customer-center.md"
+    ],
+    "generalLlmTrap": "결제 카드를 바꿔 주겠다며 카드 정보나 주문번호를 요구한다."
+  },
+  {
+    "qid": "cross-01",
+    "service": "food",
+    "question": "반품은 상품을 받은 뒤 언제까지 신청할 수 있나요?",
+    "expected": "answer",
+    "expectedAnswer": "변심에 의한 반품은 수령일 다음 날부터 7일 이내에 접수해야 합니다. 변질, 파손, 오배송은 수령 당일 또는 그다음 날 18:00까지 접수해야 합니다.",
+    "keyFacts": [
+      "수령일 다음 날부터 7일 이내",
+      "수령 당일 또는 그다음 날 18:00까지"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "패션 의류처럼 14일 이내라거나 일반적인 7일(청약철회)로만 답한다."
+  },
+  {
+    "qid": "cross-02",
+    "service": "food",
+    "question": "반품할 때 배송비는 누가 부담하나요?",
+    "expected": "answer",
+    "expectedAnswer": "변심 반품은 왕복 배송비 10,000원을 고객이 부담하고 보냉 포장 비용이 포함되어 있습니다. 품질 사유 반품은 배송비를 회사가 부담합니다.",
+    "keyFacts": [
+      "왕복 10,000원",
+      "회사가 부담"
+    ],
+    "sourceFiles": [
+      "return-policy.md"
+    ],
+    "generalLlmTrap": "반품 배송비를 편도 3,000원 수준으로 답하거나 항상 무료라고 답한다."
+  },
+  {
+    "qid": "cross-03",
+    "service": "food",
+    "question": "교환은 상품 수령 후 며칠 안에 신청해야 하나요?",
+    "expected": "answer",
+    "expectedAnswer": "교환은 변질, 파손, 오배송일 때만 가능하고 수령 당일 또는 그다음 날 18:00까지 접수해야 합니다. 단순 변심, 주문 착오로는 교환할 수 없습니다.",
+    "keyFacts": [
+      "수령 당일 또는 그다음 날 18:00까지",
+      "단순 변심, 주문 착오"
+    ],
+    "sourceFiles": [
+      "exchange-policy.md"
+    ],
+    "generalLlmTrap": "수령 후 7일 또는 14일 이내에 사이즈나 취향에 따라 교환된다고 답한다."
+  }
+]

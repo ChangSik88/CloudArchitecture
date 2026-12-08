@@ -644,6 +644,8 @@ Resources:
     Type: AWS::ECS::Cluster
     Properties:
       ClusterName: !Sub "${Prefix}-cluster"
+      ClusterSettings:
+        - { Name: containerInsights, Value: enabled }
 
   FoodTaskDef:
     Type: AWS::ECS::TaskDefinition
@@ -762,6 +764,8 @@ Resources:
       ScalingTargetId: !Ref FoodScaling
       TargetTrackingScalingPolicyConfiguration:
         TargetValue: 50
+        ScaleOutCooldown: 30
+        ScaleInCooldown: 120
         PredefinedMetricSpecification:
           PredefinedMetricType: ALBRequestCountPerTarget
           ResourceLabel: !Sub "${Alb.LoadBalancerFullName}/${FoodTg.TargetGroupFullName}"
@@ -781,9 +785,148 @@ Resources:
       ScalingTargetId: !Ref FashionScaling
       TargetTrackingScalingPolicyConfiguration:
         TargetValue: 50
+        ScaleOutCooldown: 30
+        ScaleInCooldown: 120
         PredefinedMetricSpecification:
           PredefinedMetricType: ALBRequestCountPerTarget
           ResourceLabel: !Sub "${Alb.LoadBalancerFullName}/${FashionTg.TargetGroupFullName}"
+
+  # ---------------- Monitoring (week 4) ----------------
+  # 서비스별 지표는 식품관/패션관을 한 그래프에 겹쳐 비교한다.
+  OpsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "${Prefix}-ops"
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{"title":"Requests per minute (ALB)","region":"${AWS::Region}","view":"timeSeries","stat":"Sum","period":60,"metrics":[
+            ["AWS/ApplicationELB","RequestCount","TargetGroup","${FoodTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"food"}],
+            ["AWS/ApplicationELB","RequestCount","TargetGroup","${FashionTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"fashion"}]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{"title":"Response time p95 (ALB target, seconds)","region":"${AWS::Region}","view":"timeSeries","stat":"p95","period":60,"metrics":[
+            ["AWS/ApplicationELB","TargetResponseTime","TargetGroup","${FoodTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"food"}],
+            ["AWS/ApplicationELB","TargetResponseTime","TargetGroup","${FashionTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"fashion"}]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{"title":"Running tasks (Container Insights)","region":"${AWS::Region}","view":"timeSeries","stat":"Maximum","period":60,"metrics":[
+            ["ECS/ContainerInsights","RunningTaskCount","ClusterName","${Cluster}","ServiceName","${FoodService.Name}",{"label":"food"}],
+            ["ECS/ContainerInsights","RunningTaskCount","ClusterName","${Cluster}","ServiceName","${FashionService.Name}",{"label":"fashion"}]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{"title":"Healthy targets","region":"${AWS::Region}","view":"timeSeries","stat":"Minimum","period":60,"metrics":[
+            ["AWS/ApplicationELB","HealthyHostCount","TargetGroup","${FoodTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"food"}],
+            ["AWS/ApplicationELB","HealthyHostCount","TargetGroup","${FashionTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"fashion"}]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"5XX errors","region":"${AWS::Region}","view":"timeSeries","stat":"Sum","period":60,"metrics":[
+            ["AWS/ApplicationELB","HTTPCode_Target_5XX_Count","TargetGroup","${FoodTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"food (from app)"}],
+            ["AWS/ApplicationELB","HTTPCode_Target_5XX_Count","TargetGroup","${FashionTg.TargetGroupFullName}","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"fashion (from app)"}],
+            ["AWS/ApplicationELB","HTTPCode_ELB_5XX_Count","LoadBalancer","${Alb.LoadBalancerFullName}",{"label":"ALB (no healthy target)"}]]}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"CPU utilization (%)","region":"${AWS::Region}","view":"timeSeries","stat":"Average","period":60,"metrics":[
+            ["AWS/ECS","CPUUtilization","ClusterName","${Cluster}","ServiceName","${FoodService.Name}",{"label":"food"}],
+            ["AWS/ECS","CPUUtilization","ClusterName","${Cluster}","ServiceName","${FashionService.Name}",{"label":"fashion"}]]}},
+          {"type":"metric","x":0,"y":18,"width":12,"height":6,"properties":{"title":"Chat latency by stage (ms, app metric)","region":"${AWS::Region}","view":"timeSeries","stat":"p95","period":60,"metrics":[
+            ["Ragbot","TotalMs","Service","food",{"label":"food total"}],
+            ["Ragbot","RetrieveMs","Service","food",{"label":"food retrieve"}],
+            ["Ragbot","GenerateMs","Service","food",{"label":"food generate"}],
+            ["Ragbot","TotalMs","Service","fashion",{"label":"fashion total"}]]}},
+          {"type":"metric","x":12,"y":18,"width":12,"height":6,"properties":{"title":"No-evidence rate and chat errors","region":"${AWS::Region}","view":"timeSeries","period":60,"metrics":[
+            ["Ragbot","NoEvidence","Service","food",{"label":"food no-evidence rate","stat":"Average"}],
+            ["Ragbot","NoEvidence","Service","fashion",{"label":"fashion no-evidence rate","stat":"Average"}],
+            ["Ragbot","ChatError","Service","food",{"label":"food chat errors","stat":"Sum"}],
+            ["Ragbot","ChatError","Service","fashion",{"label":"fashion chat errors","stat":"Sum"}]]}},
+          {"type":"log","x":0,"y":24,"width":24,"height":6,"properties":{"title":"Failed requests (status 500+)","region":"${AWS::Region}","view":"table","query":"SOURCE '${FoodLogs}' | SOURCE '${FashionLogs}' | fields @timestamp, service, endpoint, status, ms | filter event = 'request' and status >= 500 | sort @timestamp desc | limit 20"}}
+        ]}
+
+  FoodNoHealthyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${Prefix}-food-no-healthy-target"
+      AlarmDescription: Food service has no healthy target
+      Namespace: AWS/ApplicationELB
+      MetricName: HealthyHostCount
+      Dimensions:
+        - { Name: TargetGroup, Value: !GetAtt FoodTg.TargetGroupFullName }
+        - { Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+  FashionNoHealthyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${Prefix}-fashion-no-healthy-target"
+      AlarmDescription: Fashion service has no healthy target
+      Namespace: AWS/ApplicationELB
+      MetricName: HealthyHostCount
+      Dimensions:
+        - { Name: TargetGroup, Value: !GetAtt FashionTg.TargetGroupFullName }
+        - { Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+  FoodSlowAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${Prefix}-food-slow-p95"
+      AlarmDescription: Food p95 response time above 10 seconds for 2 minutes
+      Namespace: AWS/ApplicationELB
+      MetricName: TargetResponseTime
+      Dimensions:
+        - { Name: TargetGroup, Value: !GetAtt FoodTg.TargetGroupFullName }
+        - { Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }
+      ExtendedStatistic: p95
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+  FashionSlowAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${Prefix}-fashion-slow-p95"
+      AlarmDescription: Fashion p95 response time above 10 seconds for 2 minutes
+      Namespace: AWS/ApplicationELB
+      MetricName: TargetResponseTime
+      Dimensions:
+        - { Name: TargetGroup, Value: !GetAtt FashionTg.TargetGroupFullName }
+        - { Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }
+      ExtendedStatistic: p95
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+  FoodErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${Prefix}-food-5xx"
+      AlarmDescription: Food service returned 5 or more 5XX in one minute
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+        - { Name: TargetGroup, Value: !GetAtt FoodTg.TargetGroupFullName }
+        - { Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+  FashionErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "${Prefix}-fashion-5xx"
+      AlarmDescription: Fashion service returned 5 or more 5XX in one minute
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+        - { Name: TargetGroup, Value: !GetAtt FashionTg.TargetGroupFullName }
+        - { Name: LoadBalancer, Value: !GetAtt Alb.LoadBalancerFullName }
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
 
 Outputs:
   AlbDns: { Value: !GetAtt Alb.DNSName }
@@ -802,3 +945,9 @@ Outputs:
   WebBucket: { Value: !Ref WebBucket }
   CdnId: { Value: !Ref Cdn }
   WebUrl: { Value: !Sub "https://${Cdn.DomainName}" }
+  AlbFullName: { Value: !GetAtt Alb.LoadBalancerFullName }
+  FoodTgFullName: { Value: !GetAtt FoodTg.TargetGroupFullName }
+  FashionTgFullName: { Value: !GetAtt FashionTg.TargetGroupFullName }
+  FoodLogGroup: { Value: !Ref FoodLogs }
+  FashionLogGroup: { Value: !Ref FashionLogs }
+  DashboardUrl: { Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/${Prefix}-ops" }

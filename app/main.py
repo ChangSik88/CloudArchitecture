@@ -26,6 +26,42 @@ app = FastAPI(title=f"ragbot-{SERVICE}")
 _table = None
 
 
+def _emit(event: str, metrics: dict | None = None, **fields) -> None:
+    """JSON 한 줄을 stdout으로 내보낸다 (awslogs가 CloudWatch Logs로 보냄).
+
+    metrics를 주면 CloudWatch Embedded Metric Format으로 같은 줄에서 지표(Ragbot/Chat, 차원 Service)도 만든다.
+    """
+    line = {"event": event, "service": SERVICE, **fields}
+    if metrics:
+        line.update(metrics)
+        line["_aws"] = {
+            "Timestamp": int(time.time() * 1000),
+            "CloudWatchMetrics": [{
+                "Namespace": "Ragbot",
+                "Dimensions": [["Service"]],
+                "Metrics": [{"Name": k, "Unit": "Milliseconds" if k.endswith("Ms") else "Count"} for k in metrics],
+            }],
+        }
+        line["Service"] = SERVICE
+    print(json.dumps(line, ensure_ascii=False), flush=True)
+
+
+@app.middleware("http")
+async def access_log(request, call_next):
+    """요청마다 경로, 상태 코드, 처리 시간을 남긴다. 상태 검사는 로그를 채우므로 뺀다."""
+    t0 = time.time()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        path = request.url.path
+        if not path.endswith("/health"):
+            _emit("request", endpoint=path.rsplit("/", 1)[-1], status=status,
+                  ms=int((time.time() - t0) * 1000))
+
+
 def _own(service: str) -> None:
     # 다른 서비스 경로로 들어온 요청은 받지 않는다 (ALB 규칙이 잘못돼도 섞이지 않게)
     if service != SERVICE:
@@ -98,7 +134,21 @@ class FeedbackIn(BaseModel):
 def chat(service: str, body: ChatIn):
     """질문 -> 자기 KB 검색 -> 근거 판정 -> 답변과 출처. 대화 기록은 쓰기만 한다."""
     _own(service)
-    result = rag.answer(SERVICE, body.question.strip())
+    t0 = time.time()
+    try:
+        result = rag.answer(SERVICE, body.question.strip())
+    except Exception as e:  # Bedrock 제한 초과, 시간 초과 등
+        code = getattr(e, "response", {}).get("Error", {}).get("Code", type(e).__name__)
+        _emit("chat", {"ChatError": 1, "TotalMs": int((time.time() - t0) * 1000)}, errorType=code)
+        raise HTTPException(502, "upstream error")
+    tm = result.get("timings", {})
+    _emit("chat", {
+        "TotalMs": int((time.time() - t0) * 1000),
+        "RetrieveMs": tm.get("retrieveMs", 0),
+        "GenerateMs": tm.get("generateMs", 0),
+        "NoEvidence": int(result["noEvidence"]),
+        "ChatError": 0,
+    }, reason=result["reason"], topScore=result["topScore"])
     now = int(time.time())
     log_id = str(uuid.uuid4())
     _chat_table().put_item(Item={
